@@ -40,7 +40,7 @@ All methods target 90% coverage (α=0.1). Calibration and test splits are indepe
 | --- | --- | --- |
 | QUTCC | Separate binary searches for the lower and upper tails | One pair of quantile inputs shared across test images |
 | Im2im | K-RCPS + HB (δ=0.1) | Spatial additive offset map (per pixel, shared across RGB) |
-| Deep ensemble | Empirical grid search (1,000 steps, multiplier ∈ [0, 10]) | One Gaussian interval multiplier |
+| Deep ensemble | Empirical grid search (2,000 steps, multiplier ∈ [0, 10]) | One Gaussian interval multiplier |
 | MC dropout | Empirical grid search (2,000 steps, multiplier ∈ [0, 50]) | One Gaussian interval multiplier |
 
 QUTCC fits each endpoint on the held-out calibration split using 12 bisection steps. With `n` calibration images, each tail targets a miss fraction at most `(0.1 − 0.9/n)/2` across RGB pixel values. It then measures joint coverage using the fitted pair.
