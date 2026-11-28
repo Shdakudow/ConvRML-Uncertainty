@@ -110,7 +110,7 @@ class GlobalGridCalibration:
     def __init__(self, model, method):
         self.model = model
         self.method = method
-        self.max_scale, self.grid_size = {"mcdropout": (50, 2000), "ensemble": (10, 1000)}[method]
+        self.max_scale, self.grid_size = {"mcdropout": (50, 2000), "ensemble": (10, 2000)}[method]
         self.parameters = {}
 
     def _native_bounds(self, image):
