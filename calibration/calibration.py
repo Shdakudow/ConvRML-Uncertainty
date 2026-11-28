@@ -190,9 +190,7 @@ class KRCPS:
 
 
 class QUTCCCalibration:
-    """QUTCC calibration: binary search for the tightest (q_lo, q_hi) ∈ [0,1]² such that
-    ≥90% of pixels satisfy lower(q_lo) ≤ target ≤ upper(q_hi), with a finite-sample correction.
-    """
+    """Fit shared lower and upper quantile inputs on held-out calibration images."""
 
     def __init__(self, model):
         self.model = model
@@ -201,7 +199,7 @@ class QUTCCCalibration:
     @torch.inference_mode()
     def fit(self, loader, device):
         """12-step bisection for each of q_lo and q_hi independently (resolution 1/4096).
-        Per-tail miss budget: (α − α/n)/2 to correct for finite n. Joint coverage verified after.
+        Per-tail miss budget: (α − (1 − α)/n)/2 to correct for finite n. Joint coverage verified after.
         """
         self.model.eval()
         n = len(loader.dataset)

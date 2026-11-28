@@ -10,7 +10,8 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 | `train.py` | Training entry point for all four models; also handles ensemble member jobs |
 | `calibration/calibration_run.py` | Fits and evaluates calibration for a given checkpoint |
 | `calibration/global_grid.py` | Empirical grid search calibrator (ensemble, MC dropout) |
-| `calibration/krcps_optimization.py` | K-RCPS spatial calibrator (QUTCC, Im2im) |
+| `calibration/calibration.py` | QUTCC quantile search and Im2im calibration |
+| `calibration/krcps_optimization.py` | Spatial offset optimization for Im2im K-RCPS |
 | `weights/` | Pretrained checkpoints, calibration parameters, and test results |
 | `archive/` | Previous implementations (private mirror) |
 
@@ -37,12 +38,14 @@ All methods target 90% coverage (α=0.1). Calibration and test splits are indepe
 
 | Model | Method | Fitted parameter |
 | --- | --- | --- |
-| QUTCC | K-RCPS + HB (δ=0.1) | Lower and upper quantile inputs |
+| QUTCC | Separate binary searches for the lower and upper tails | One pair of quantile inputs shared across test images |
 | Im2im | K-RCPS + HB (δ=0.1) | Spatial additive offset map (per pixel, shared across RGB) |
 | Deep ensemble | Empirical grid search (1,000 steps, multiplier ∈ [0, 10]) | One Gaussian interval multiplier |
 | MC dropout | Empirical grid search (2,000 steps, multiplier ∈ [0, 50]) | One Gaussian interval multiplier |
 
-K-RCPS settings: 2 groups, 10 optimization images, 500 sampled spatial coordinates, initial expansion 0.5, step 0.002, 30-value gamma sweep [0.25, 0.75], 40 HB iterations.
+QUTCC fits each endpoint on the held-out calibration split using 12 bisection steps. With `n` calibration images, each tail targets a miss fraction at most `(0.1 − 0.9/n)/2` across RGB pixel values. It then measures joint coverage using the fitted pair.
+
+Im2im K-RCPS settings: 2 groups, 10 optimization images, 500 sampled spatial coordinates, initial expansion 0.5, step 0.002, 30-value gamma sweep [0.25, 0.75], 40 HB iterations.
 
 <!-- calibration-results-20261118:start -->
 ### Results (MIRFLICKR, 3,000 calibration / 2,000 test images)
@@ -65,7 +68,7 @@ Checkpoints are hosted in GitHub Releases; each model folder in [`weights/`](wei
 | `README.md` | Download link, selected epoch, fitted calibration value, usage code snippet |
 | `calibration.pt` | Fitted calibration parameters (`torch.load`) |
 | `calibration/parameters.pt` | Same, with full provenance (checkpoint + manifest SHA-256, run metadata) |
-| `calibration/summary.json` | Full calibration record: procedure, fitted scale, grid size, coverage, HB bound |
+| `calibration/summary.json` | Calibration procedure, method-specific parameters, and measured coverage |
 | `results.json` | Test-set metrics (PSNR, SSIM, LPIPS, coverage, mean width) and checkpoint SHA-256 |
 | `files/NN.json` | Ordered tar download manifest with per-file SHA-256 and byte count |
 | `training-archive.md` | Training run notes and checkpoint history |
