@@ -65,8 +65,8 @@ def select_shared_lambda_from_outputs(
     alpha: float = 0.1,
     delta: float = 0.1,
     min_lam: float = 0,
-    max_lam: float = 6,
-    num_lam: int = 1000,
+    max_lam: float = 50,
+    num_lam: int = 2000,
 ) -> tuple[float, float, float]:
     """Select the first lambda below the paper's adjusted empirical-risk target."""
     risk_target = alpha - (1 - alpha) / n_images

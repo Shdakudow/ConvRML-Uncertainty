@@ -133,6 +133,9 @@ def main():
               if parameters_file.exists() else None)
     if (fitted is not None
             and fitted["provenance"].get("calibrator", "QUTCCCalibration" if method == "qutcc" else "KRCPS") == provenance["calibrator"]
+            and (method not in ("ensemble", "mcdropout") or
+                 (fitted["parameters"].get("grid_size") == calibrator.grid_size and
+                  fitted["parameters"].get("max_scale") == calibrator.max_scale))
             and fitted["provenance"].get("stochastic_passes") == provenance.get("stochastic_passes")
             and fitted["provenance"]["checkpoint_sha256"] == provenance["checkpoint_sha256"]
             and fitted["provenance"]["manifest_sha256"] == provenance["manifest_sha256"]):
