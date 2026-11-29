@@ -63,8 +63,8 @@ Checkpoints are hosted in GitHub Releases; each model folder in [`weights/`](wei
 | --- | --- |
 | `README.md` | Download link, selected epoch, fitted calibration value, usage code snippet |
 | `calibration.pt` | Fitted calibration parameters (`torch.load`) |
-| `calibration/parameters.pt` | Same, with full provenance (checkpoint + manifest SHA-256, run metadata) |
-| `calibration/summary.json` | Calibration procedure, method-specific parameters, and measured coverage |
+| `calibration/parameters.pt` | Ensemble and MC dropout fit with full provenance (checkpoint + manifest SHA-256, run metadata) |
+| `calibration/summary.json` | Ensemble and MC dropout calibration procedure, parameters, and measured coverage |
 | `results.json` | Test-set metrics (PSNR, SSIM, LPIPS, coverage, mean width) and checkpoint SHA-256 |
 | `files/NN.json` | Ordered tar download manifest with per-file SHA-256 and byte count |
 | `training-archive.md` | Training run notes and checkpoint history |
