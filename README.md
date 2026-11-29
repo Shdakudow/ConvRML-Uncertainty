@@ -22,9 +22,9 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 
 **QUTCC:** `q` is embedded and injected via FiLM after encoder block normalizations and decoder batch normalizations.
 
-**Deep ensemble:** 10 members, each trained independently on the different shuffled batch order per epoch (seed 777 + member index). Loss is mean NLL averaged across members and images.
+**Deep ensemble:** Each of the ten members learns an RGB mean and variance using Gaussian NLL. Members train with separately shuffled batch orders. The parallel training entry point seeds each rank with 777 + its member index.
 
-**MC dropout:** dropout probability 0.1. The native interval variance includes an observation-noise term `2 * dataset_size * weight_decay / (1 − dropout_p)` (length scale 1, weight decay 1e-4). Training uses one stochastic pass per batch; inference and calibration use the mean of 50 passes. BatchNorm stays in eval mode during MC sampling.
+**MC dropout:** Training uses one stochastic pass per batch with dropout probability 0.1. For the reported calibrated intervals, the model draws 50 predictions with dropout active and BatchNorm frozen. The grid calibrator uses their mean and population variance. The standalone `model.bounds()` also adds an observation-noise term to the variance.
 
 **Training (all models):** 50 epochs, AdamW, physical batch size 10, 9-epoch linear warmup 1e-5 → 1e-4, cosine decay to 1e-9. Weight decay cosine-annealed 1e-4 → 0. Checkpoint selection: cumulative best validation SSIM, saved every 5 epochs.
 
@@ -36,8 +36,8 @@ All methods target 90% coverage (α=0.1). Calibration and test splits are indepe
 | --- | --- | --- |
 | QUTCC | Separate binary searches for the lower and upper tails | One pair of quantile inputs shared across test images |
 | Im2im | K-RCPS + HB (δ=0.1) | Spatial additive offset map (per pixel, shared across RGB) |
-| Deep ensemble | Empirical grid search (2,000 steps, multiplier ∈ [0, 50]) | One Gaussian interval multiplier |
-| MC dropout | Empirical grid search (2,000 steps, multiplier ∈ [0, 50]) | One Gaussian interval multiplier |
+| Deep ensemble | Empirical grid search (2,000 points, multiplier ∈ [0, 50]) | One Gaussian interval multiplier |
+| MC dropout | Empirical grid search (2,000 points, multiplier ∈ [0, 50]) | One Gaussian interval multiplier |
 
 QUTCC fits each endpoint on the held-out calibration split using 12 bisection steps. With `n` calibration images, each tail targets a miss fraction at most `(0.1 − 0.9/n)/2` across RGB pixel values. It then measures joint coverage using the fitted pair.
 
@@ -57,7 +57,7 @@ Im2im K-RCPS settings: 2 groups, 10 optimization images, 500 sampled spatial coo
 
 ## Weights
 
-Checkpoints are hosted in GitHub Releases; each model folder in [`weights/`](weights/) contains pointers and metadata only.
+Checkpoints are hosted in GitHub Releases; each model folder in [`weights/`](weights/) contains the download link, fitted calibration parameters, and results for that checkpoint.
 
 | File | Contents |
 | --- | --- |

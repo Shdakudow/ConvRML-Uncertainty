@@ -1,0 +1,42 @@
+{
+  "checkpoint": "diffusercam-mcdropout-epoch-049.pt",
+  "checkpoint_sha256": "3f86cc4d5e09484e999e58a10fa6a9385999097e6a8be28af3342e1b579de19b",
+  "manifest": "diffusercam_split.json",
+  "manifest_sha256": "f20fd920c49160709a7fba779c1defe4dca3f1e1aad3d4d7480759839df5fbfd",
+  "method": "mcdropout",
+  "calibrator": "GlobalGridCalibration",
+  "selected_epoch": 49,
+  "selected_through_epoch": 50,
+  "validation_ssim": 0.9195243120193481,
+  "seed": 777,
+  "batch_size": 10,
+  "training_weights_changed": false,
+  "test_used_for_fitting": false,
+  "stochastic_passes": 50,
+  "calibration": {
+    "procedure": "Empirical global grid",
+    "scale": 2.2261130809783936,
+    "grid_size": 2000,
+    "max_scale": 50,
+    "n_images": 2048,
+    "alpha": 0.1,
+    "target_coverage": 0.9,
+    "adjusted_risk_target": 0.099560546875,
+    "calibration_coverage": 0.9006482735276222,
+    "hb_upper_bound": 0.11167505064674556,
+    "delta": 0.1
+  },
+  "test": {
+    "n_images": 5000,
+    "coverage": 0.8988282050925926,
+    "crossing": 0.0,
+    "mean_interval_width": 0.0270800003942419,
+    "mean_interval_width_in_image_range": 0.026873748347077547,
+    "psnr": 34.37641143798828,
+    "ssim": 0.9197784066200256,
+    "lpips": 0.14706532529592514
+  },
+  "reconstruction_metrics": "Raw PSNR/SSIM; LPIPS uses a clipped [0,1] copy",
+  "coverage_definition": "Fraction of RGB pixel-channel targets inside the interval",
+  "width_definition": "Nonnegative interval length; also reported after intersection with [0,1]"
+}
