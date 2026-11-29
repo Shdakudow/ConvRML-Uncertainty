@@ -8,12 +8,8 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 | `models/` | One file per method: `qutcc.py`, `im2im.py`, `ensemble.py`, `mcdropout.py`, `common.py` |
 | `dataloader.py` | Manifest-driven dataset loader; supports PNG/TIFF/JPEG and MIRFLICKR `.npy` |
 | `train.py` | Training entry point for all four models; also handles ensemble member jobs |
-| `calibration/calibration_run.py` | Fits and evaluates calibration for a given checkpoint |
-| `calibration/global_grid.py` | Empirical grid search calibrator (ensemble, MC dropout) |
-| `calibration/calibration.py` | QUTCC quantile search and Im2im calibration |
-| `calibration/krcps_optimization.py` | Spatial offset optimization for Im2im K-RCPS |
+| `calibration/` | Fits and evaluates calibration for a given checkpoint |
 | `weights/` | Pretrained checkpoints, calibration parameters, and test results |
-| `archive/` | Previous implementations (private mirror) |
 
 ## Models
 
@@ -26,7 +22,7 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 
 **QUTCC:** `q` is embedded and injected via FiLM after encoder block normalizations and decoder batch normalizations.
 
-**Deep ensemble:** 10 members, each trained independently on the same shuffled batch order per epoch (seed 777 + member index). Loss is mean NLL averaged across members and images.
+**Deep ensemble:** 10 members, each trained independently on the different shuffled batch order per epoch (seed 777 + member index). Loss is mean NLL averaged across members and images.
 
 **MC dropout:** dropout probability 0.1. The native interval variance includes an observation-noise term `2 * dataset_size * weight_decay / (1 − dropout_p)` (length scale 1, weight decay 1e-4). Training uses one stochastic pass per batch; inference and calibration use the mean of 50 passes. BatchNorm stays in eval mode during MC sampling.
 
