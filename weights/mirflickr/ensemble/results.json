@@ -14,30 +14,30 @@
   "test_used_for_fitting": false,
   "calibration": {
     "procedure": "Empirical global grid",
-    "scale": 0.8908908367156982,
-    "grid_size": 1000,
-    "max_scale": 10,
+    "scale": 0.9004502296447754,
+    "grid_size": 2000,
+    "max_scale": 50,
     "n_images": 3000,
     "alpha": 0.1,
     "target_coverage": 0.9,
     "adjusted_risk_target": 0.09970000000000001,
-    "calibration_coverage": 0.9027164131402969,
-    "hb_upper_bound": 0.10717332698429201,
+    "calibration_coverage": 0.9051925837993622,
+    "hb_upper_bound": 0.1047374917707258,
     "delta": 0.1
   },
   "test": {
     "n_images": 2000,
-    "coverage": 0.9006237178497942,
+    "coverage": 0.9030877880658437,
     "crossing": 0.0,
-    "mean_interval_width": 0.13520219798900462,
-    "mean_interval_width_in_image_range": 0.13053612730677727,
-    "psnr": 24.226802825927734,
-    "ssim": 0.7854102849960327,
-    "lpips": 0.35037311851978303
+    "mean_interval_width": 0.1366428674366641,
+    "mean_interval_width_in_image_range": 0.13178553144290123,
+    "psnr": 24.226797103881836,
+    "ssim": 0.7854148745536804,
+    "lpips": 0.3503251612186432
   },
   "reconstruction_metrics": "Raw PSNR/SSIM; LPIPS uses a clipped [0,1] copy",
   "coverage_definition": "Fraction of RGB pixel-channel targets inside the interval",
   "width_definition": "Nonnegative interval length; also reported after intersection with [0,1]",
-  "calibration_source_commit": "124fee1",
-  "slurm_job": "966366"
+  "slurm_job": "194994",
+  "calibration_source_commit": "2e70612"
 }

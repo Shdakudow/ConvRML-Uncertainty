@@ -4,7 +4,7 @@
 
 [Calibration parameters](calibration.pt) · [Test results and checkpoint SHA-256](results.json)
 
-Shared λ = 0.62062061. Coverage was 90.129% on calibration and 90.146% across 5,000 test images. Mean test interval width was 0.03649.
+Shared λ = 0.62531263. Coverage was 90.273% on calibration and 90.289% across 5,000 test images. Mean test interval width was 0.03677.
 
 Run from the repository root with the downloaded checkpoint in the current directory.
 
