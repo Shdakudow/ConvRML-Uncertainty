@@ -207,6 +207,7 @@ class FNN(nn.Module):
             nn.Conv2d(128, 64, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm2d(64),
             self.act_relu,
+            # Output head: for Im2im, 64 decoder features → 9 RGB interval channels.
             nn.Conv2d(64, self.rec_channels, kernel_size=3, padding=1, bias=False),
         )
 
@@ -294,7 +295,7 @@ class ConvRecon(nn.Module):
                 layer_scale_init_value=layer_scale_init_value,
                 in_chans=n_channels,
             )
-        # Output channel count is set by the uncertainty head (e.g., 6 for lower/mean/upper across RGB channels).
+        # Im2im requests nine channels for its lower, center, and upper RGB images.
         self.decoder = Decoder(
             rec_channels=out_channels or n_channels,
             original_height=height,
