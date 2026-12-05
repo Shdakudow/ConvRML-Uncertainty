@@ -9,6 +9,7 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 | `dataloader.py` | Manifest-driven dataset loader; supports PNG/TIFF/JPEG and MIRFLICKR `.npy` |
 | `train.py` | Training entry point for all four models; also handles ensemble member jobs |
 | `calibration/` | Fits and evaluates calibration for a given checkpoint |
+| `evaluation/` | Per-image AUSE, Spearman/Pearson, Gaussian smoothing, coverage and raw interval width. [Usage](evaluation/README.md) |
 | `weights/` | Pretrained checkpoints, calibration parameters, and test results |
 
 ## Models
