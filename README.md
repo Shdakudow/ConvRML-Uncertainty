@@ -51,7 +51,8 @@ Im2im K-RCPS settings: 2 groups, 10 optimization images, 500 sampled spatial coo
 | --- | ---: | ---: | ---: | ---: | ---: |
 | QUTCC | 49 | 0.8211 | 90.062% | 89.973% | 0.13013 |
 | Im2im | 50 | 0.8215 | 91.070% | 90.895% | 0.11386 |
-| Deep ensemble | 49 | 0.78541 | 90.519% | 90.309% | 0.13179 |
+| [MSE ensemble (demo)](weights/mirflickr/ensemble_mse/) | 47 | 0.83161 | 90.033% | 90.088% | 0.08985 |
+| Gaussian NLL ensemble | 49 | 0.78541 | 90.519% | 90.309% | 0.13179 |
 | MC dropout | 44 | 0.81662 | 90.056% | 90.076% | 0.10080 |
 
 <!-- calibration-results-20261118:end -->

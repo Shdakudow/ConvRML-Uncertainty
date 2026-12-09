@@ -1,0 +1,101 @@
+{
+  "checkpoint": "mirflickr-ensemble-mse-10members-epoch-047.pt",
+  "download_url": "https://github.com/Shdakudow/ConvRML-Uncertainty/releases/download/mirflickr-mse-ensemble-20261209/mirflickr-ensemble-mse-10members-epoch-047.pt",
+  "checkpoint_sha256": "ec5893b022350553705b836fd4deb6b967d46d840f266d0f840fd86f85fa419e",
+  "manifest_sha256": "92b12e510b1e81f78ad7103b28d8f7899763549224b88ce25454df398f5d2a9c",
+  "method": "ensemble_mse",
+  "members": 10,
+  "selected_epoch": 47,
+  "selected_through_epoch": 50,
+  "validation_ssim": 0.8304263949394226,
+  "calibration": {
+    "procedure": "Empirical global grid",
+    "spread": "population variance across ten RGB member predictions",
+    "scale": 2.801400661468506,
+    "grid_size": 2000,
+    "min_scale": 0,
+    "max_scale": 50,
+    "alpha": 0.1,
+    "n_images": 3000,
+    "adjusted_risk_target": 0.0997,
+    "calibration_coverage": 0.9003296167695474,
+    "previous_grid_point_coverage": 0.8985760999657064,
+    "hb_upper_bound": 0.1099550497657401,
+    "delta": 0.1
+  },
+  "test": {
+    "n_images": 2000,
+    "ssim": 0.8316069439351559,
+    "psnr": 26.819845004677774,
+    "lpips": 0.24221819405164569,
+    "coverage": 0.9008771265596152,
+    "mean_interval_width": 0.09352133296430111,
+    "mean_interval_width_in_image_range": 0.08984842400671914
+  },
+  "demo_scene_metrics": {
+    "train_im4138.png": {
+      "ssim": 0.7865450382232666,
+      "psnr": 25.03484010696411,
+      "lpips": 0.26771625876426697,
+      "coverage": 0.8678446412086487,
+      "mean_interval_width": 0.09753325581550598,
+      "mean_interval_width_in_image_range": 0.09490396827459335
+    },
+    "test_im830.png": {
+      "ssim": 0.681132972240448,
+      "psnr": 20.54309606552124,
+      "lpips": 0.3436337113380432,
+      "coverage": 0.832453727722168,
+      "mean_interval_width": 0.16887514293193817,
+      "mean_interval_width_in_image_range": 0.1660531461238861
+    },
+    "test_im843.png": {
+      "ssim": 0.6890398263931274,
+      "psnr": 19.54289197921753,
+      "lpips": 0.3177739083766937,
+      "coverage": 0.8404372334480286,
+      "mean_interval_width": 0.18037539720535278,
+      "mean_interval_width_in_image_range": 0.1766880303621292
+    },
+    "test_im452.png": {
+      "ssim": 0.7765603065490723,
+      "psnr": 24.078879356384277,
+      "lpips": 0.2724502682685852,
+      "coverage": 0.8578986525535583,
+      "mean_interval_width": 0.09124701470136642,
+      "mean_interval_width_in_image_range": 0.0889468714594841
+    },
+    "test_im324.png": {
+      "ssim": 0.7363302707672119,
+      "psnr": 21.697325706481934,
+      "lpips": 0.3535446524620056,
+      "coverage": 0.8668621182441711,
+      "mean_interval_width": 0.16225017607212067,
+      "mean_interval_width_in_image_range": 0.1600814163684845
+    },
+    "test_im659.png": {
+      "ssim": 0.7928961515426636,
+      "psnr": 24.55836772918701,
+      "lpips": 0.3123393952846527,
+      "coverage": 0.8670344352722168,
+      "mean_interval_width": 0.0992208868265152,
+      "mean_interval_width_in_image_range": 0.09694626927375793
+    },
+    "test_im389.png": {
+      "ssim": 0.7829553484916687,
+      "psnr": 25.114023685455322,
+      "lpips": 0.33132362365722656,
+      "coverage": 0.8642644286155701,
+      "mean_interval_width": 0.10298983007669449,
+      "mean_interval_width_in_image_range": 0.09992320835590363
+    },
+    "test_im74.png": {
+      "ssim": 0.7307384610176086,
+      "psnr": 23.05379867553711,
+      "lpips": 0.31901317834854126,
+      "coverage": 0.8442618250846863,
+      "mean_interval_width": 0.11086706817150116,
+      "mean_interval_width_in_image_range": 0.10897557437419891
+    }
+  }
+}
