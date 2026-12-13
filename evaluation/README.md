@@ -20,3 +20,36 @@ smoothed = correlations(gaussian_blur(error), gaussian_blur(width))
 - **Spearman and Pearson** compare the two spatial maps within each image. The published Spearman and AUSE scores use unsmoothed maps. Average image scores over the test split, excluding undefined correlations and reporting their valid image count.
 - **Width maps** for QUTCC use the absolute channel-wise endpoint difference before averaging over RGB, matching the published ranking evaluation. **Raw mean interval width** counts a crossed channel as zero length. Coverage uses inclusive endpoints; crossing counts upper below lower. Pool these three metrics by RGB value count when images differ in size.
 - Reconstruction SSIM, PSNR and LPIPS already use TorchMetrics in the [test evaluator](../calibration/calibration_run.py).
+
+### MIRFLICKR uncertainty failures
+
+Run each method on the full paired test split with its released checkpoint and original
+split manifest. The runner checks both SHA-256 hashes against the weights metadata.
+Python 3.11+, NumPy, SciPy and the repository inference dependencies are required.
+
+```sh
+python -m evaluation.mirflickr_diagnostics ensemble_mse checkpoint.pt mirflickr_split.json ensemble_mse.json
+```
+
+The same command accepts `qutcc`, `im2im`, and `mcdropout`. It uses the published
+calibration parameters, 50 dropout passes, or the population variance of the ten MSE
+ensemble member predictions, as appropriate. Results describe raw, unsmoothed maps.
+
+- **Width-stratified miss rate.** Pool raw RGB-channel intervals over the test split
+  separately for each method. Compute the three test-width quartiles and count misses
+  in each bin, from narrowest to widest. Endpoint equality is covered. Crossed bounds
+  have zero interval length and count as misses. Ties at a cutoff stay in the lower
+  bin, so counts can differ. JSON includes cutoffs, denominators and miss counts.
+  These cutoffs describe the test predictions and do not recalibrate the models.
+  [Angelopoulos et al., section 4](https://proceedings.mlr.press/v162/angelopoulos22a/angelopoulos22a.pdf#page=5)
+- **Patch correlation.** Split each RGB-averaged error and width map into a 10 × 10
+  grid. For 270 × 480 MIRFLICKR images each patch is 27 × 48 pixels. Compute Pearson
+  and tie-aware Spearman across pixels within each patch, average over valid patches
+  within each image, then average images equally. Constant patches have undefined
+  correlation and are excluded. Valid patch and image counts accompany the scores.
+  QUTCC uses its absolute endpoint difference for spatial ranking as above.
+  [MRI reconstruction study, Table II](https://pmc.ncbi.nlm.nih.gov/articles/PMC12869417/)
+
+Set `TMPDIR` to scratch storage if needed. Exact pooled quartiles use temporary
+float32 files for all widths and missed widths (about 3.4 GB per full MIRFLICKR run
+at 10% misses). Files are removed when summarization exits.
