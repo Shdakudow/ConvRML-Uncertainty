@@ -3,9 +3,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from scipy.stats import rankdata
+from scipy.stats import pearsonr, rankdata
+import torch
 
-from evaluation.maps import error_and_width
+from evaluation.maps import error_and_width, gaussian_blur
 
 
 def patch_correlations(error, width):
@@ -18,24 +19,38 @@ def patch_correlations(error, width):
         for col, (a, b) in enumerate(zip(np.array_split(e, 10, axis=1), np.array_split(w, 10, axis=1))):
             groups.setdefault(a.size, []).append((10 * row + col, a.ravel(), b.ravel()))
 
-    def pearson(a, b):
-        a = a - a.mean(axis=1, keepdims=True, dtype=np.float64)
-        b = b - b.mean(axis=1, keepdims=True, dtype=np.float64)
-        norm = np.sqrt((a*a).sum(axis=1) * (b*b).sum(axis=1))
-        return np.divide((a*b).sum(axis=1), norm, where=norm > 0,
-                         out=np.full(len(a), np.nan))
-
     scores = np.full((100, 2), np.nan)
     for patches in groups.values():
         indices, a, b = zip(*patches)
         a, b = np.stack(a), np.stack(b)
-        scores[list(indices), 0] = pearson(a, b)
-        scores[list(indices), 1] = pearson(rankdata(a, axis=1), rankdata(b, axis=1))
+        valid = (np.ptp(a, axis=1) > 0) & (np.ptp(b, axis=1) > 0)
+        if valid.any():
+            rows = np.asarray(indices)[valid]
+            a, b = a[valid], b[valid]
+            scores[rows, 0] = pearsonr(a, b, axis=1).statistic
+            scores[rows, 1] = pearsonr(rankdata(a, axis=1), rankdata(b, axis=1), axis=1).statistic
     return scores
+
+
+def im2im_quartiles(sizes, losses):
+    """Adapted from im2im-uq get_rcps_metrics_from_outputs (MIT, see IM2IM_LICENSE.txt)."""
+    sizes = torch.tensor(sizes, dtype=torch.float32)
+    sizes += torch.rand(sizes.shape, generator=torch.Generator().manual_seed(777)) * 1e-6
+    cutoffs = torch.quantile(sizes, torch.tensor([0.25, 0.5, 0.75]))
+    bins = torch.cat((torch.zeros(1), cutoffs))
+    buckets = torch.bucketize(sizes, bins) - 1
+    losses = torch.tensor(losses, dtype=torch.float64)
+    rates = []
+    for bucket in range(4):
+        group = losses[buckets == bucket]
+        rates.append(dict(images=group.numel(), mean_image_miss_rate=group.mean().item() if group.numel() else None))
+    return dict(width_cutoffs=cutoffs.tolist(), quartiles=rates, excluded_images=int((buckets < 0).sum()))
 
 
 def summarize(images, *, absolute_width=False):
     """Consume (prediction, target, lower, upper) CHW images, in split order."""
+    sampler = np.random.RandomState(777)
+    sampled_widths, image_losses = [], []
     patch_means = []
     valid_patches = 0
     with TemporaryDirectory() as folder:
@@ -44,13 +59,17 @@ def summarize(images, *, absolute_width=False):
         with width_path.open("wb") as all_file, missed_path.open("wb") as missed_file:
             for pred, target, lo, hi in images:
                 error, width = error_and_width(pred, target, lo, hi, absolute_width=absolute_width)
-                patches = patch_correlations(error, width)
+                patches = patch_correlations(gaussian_blur(error, 2), gaussian_blur(width, 2))
                 valid = np.isfinite(patches).all(axis=1)
                 valid_patches += int(valid.sum())
                 patch_means.append(patches[valid].mean(axis=0) if valid.any() else None)
-                lengths = np.maximum(hi - lo, 0).astype(np.float32)
+                signed_width = hi - lo
+                outside = (target < lo) | (target > hi)
+                sampled_widths.append(signed_width.flat[sampler.choice(signed_width.size)])
+                image_losses.append(outside.mean())
+                lengths = np.maximum(signed_width, 0).astype(np.float32)
                 lengths.tofile(all_file)
-                lengths[(target < lo) | (target > hi)].tofile(missed_file)
+                lengths[outside].tofile(missed_file)
 
         if not patch_means:
             raise ValueError("No images supplied")
@@ -71,7 +90,8 @@ def summarize(images, *, absolute_width=False):
         del widths
     means = [p for p in patch_means if p is not None]
     correlations = np.mean(means, axis=0).tolist() if means else [None, None]
-    return dict(images=len(patch_means), width_cutoffs=cutoffs.tolist(),
+    return dict(im2im_reference=im2im_quartiles(sampled_widths, image_losses),
+                patch_sigma_pixels=2, images=len(patch_means), width_cutoffs=cutoffs.tolist(),
                 quartiles=[dict(count=int(n), misses=int(k), miss_rate=float(k/n) if n else None)
                            for n,k in zip(totals, misses)],
                 patch_pearson=correlations[0], patch_spearman=correlations[1],

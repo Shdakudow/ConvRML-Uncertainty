@@ -25,7 +25,7 @@ smoothed = correlations(gaussian_blur(error), gaussian_blur(width))
 
 Run each method on the full paired test split with its released checkpoint and original
 split manifest. The runner checks both SHA-256 hashes against the weights metadata.
-Python 3.11+, NumPy, SciPy and the repository inference dependencies are required.
+Python 3.11+, NumPy, SciPy ≥1.14 and the repository inference dependencies are required.
 
 ```sh
 python -m evaluation.mirflickr_diagnostics ensemble_mse checkpoint.pt mirflickr_split.json ensemble_mse.json
@@ -33,9 +33,10 @@ python -m evaluation.mirflickr_diagnostics ensemble_mse checkpoint.pt mirflickr_
 
 The same command accepts `qutcc`, `im2im`, and `mcdropout`. It uses the published
 calibration parameters, 50 dropout passes, or the population variance of the ten MSE
-ensemble member predictions, as appropriate. Results describe raw, unsmoothed maps.
+ensemble member predictions, as appropriate. Quartile metrics use raw intervals. For patch correlations both complete maps are Gaussian-blurred at σ = 2 pixels as specified in the MRI paper.
 
-- **Width-stratified miss rate.** Pool raw RGB-channel intervals over the test split
+- **Original Im2im code** (`im2im_reference`). The released evaluator samples one signed interval width per image, adds uniform jitter below 1e-6, and groups **image-wide** miss rates by the sampled widths. Our MIT-attributed adaptation uses its PyTorch quantile and bucketize operations, with independent seeded sampling and jitter for reproducibility. Sampled widths at or below zero after jitter fall outside the upstream bins and their count is reported. [Pinned upstream implementation](https://github.com/aangelopoulos/im2im-uq/blob/92124f5f5ac6954eb66f03e20735d8f12f47b797/core/calibration/calibrate_model.py#L31-L60)
+- **All-channel extension** (`quartiles`). Pool raw RGB-channel intervals over the test split
   separately for each method. Compute the three test-width quartiles and count misses
   in each bin, from narrowest to widest. Endpoint equality is covered. Crossed bounds
   have zero interval length and count as misses. Ties at a cutoff stay in the lower
@@ -44,7 +45,7 @@ ensemble member predictions, as appropriate. Results describe raw, unsmoothed ma
   [Angelopoulos et al., section 4](https://proceedings.mlr.press/v162/angelopoulos22a/angelopoulos22a.pdf#page=5)
 - **Patch correlation.** Split each RGB-averaged error and width map into a 10 × 10
   grid. For 270 × 480 MIRFLICKR images each patch is 27 × 48 pixels. Compute Pearson
-  and tie-aware Spearman across pixels within each patch, average over valid patches
+  with SciPy and Spearman via SciPy average ranks followed by Pearson across pixels within each patch, average over valid patches
   within each image, then average images equally. Constant patches have undefined
   correlation and are excluded. Valid patch and image counts accompany the scores.
   QUTCC uses its absolute endpoint difference for spatial ranking as above.
