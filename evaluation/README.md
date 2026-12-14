@@ -4,7 +4,8 @@ Use the calibrated lower and upper bounds and the central reconstruction for the
 
 ```python
 from evaluation.maps import error_and_width, gaussian_blur, interval_metrics
-from evaluation.ranking import ause, correlations
+from evaluation.image_error_correlations import correlations
+from evaluation.sparsification_error import ause
 
 error, width = error_and_width(prediction, target, lower, upper,
                                absolute_width=(method == "qutcc"))

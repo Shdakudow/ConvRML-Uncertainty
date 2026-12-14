@@ -45,3 +45,12 @@ def interval_metrics(target, lower, upper):
         "mean_interval_width": float(np.maximum(upper - lower, 0).mean(dtype=np.float64)),
         "crossing": float(np.mean(upper < lower)),
     }
+
+
+def flatten_spatial_maps(error, width):
+    error, width = np.asarray(error), np.asarray(width)
+    if error.ndim != 2 or error.shape != width.shape or not error.size:
+        raise ValueError("Expected matching nonempty 2D error and uncertainty maps")
+    if not np.isfinite(error).all() or not np.isfinite(width).all() or np.any(error < 0):
+        raise ValueError("Maps must be finite and absolute errors must be nonnegative")
+    return error.ravel(), width.ravel()
