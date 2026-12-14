@@ -114,7 +114,7 @@ class GlobalGridCalibration:
         self.parameters = {}
 
     def _native_bounds(self, image):
-        if self.method == "ensemble":
+        if self.method in ("ensemble", "ensemble_mse"):
             return self.model.bounds(image)
         draws = self.model.predict_samples(image)
         variance, center = torch.var_mean(draws, dim=0, unbiased=False)

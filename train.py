@@ -14,8 +14,7 @@ from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 from dataloader import get_loaders
 from models import make_model
 from models.common import INITIAL_WEIGHT_DECAY
-from ConvNeXt import ConvRecon
-from models.ensemble_nll import DeepEnsemble, DeepEnsembleMember
+from models.ensemble_nll import DeepEnsemble
 
 EPOCHS = 50
 
@@ -174,7 +173,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument(
-        "--model", choices=["qutcc", "im2im", "ensemble_nll", "ensemble", "mcdropout"], required=True
+        "--model", choices=["qutcc", "im2im", "ensemble_nll", "ensemble", "ensemble_mse", "mcdropout"], required=True
     )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--resume", type=Path)
@@ -183,11 +182,11 @@ def main():
         args.model = "ensemble"  # Stable method ID used in released checkpoints and calibration.
 
     # Distributed ensemble: torchrun sets RANK automatically; each rank trains one member.
-    # Usage: torchrun --nproc_per_node=10 train.py --model ensemble ...
-    distributed = args.model == "ensemble" and "RANK" in os.environ
+    # Usage: torchrun --nproc_per_node=10 train.py --model ensemble_mse ...
+    distributed = args.model in ("ensemble", "ensemble_mse") and "RANK" in os.environ
     if distributed:
         rank = int(os.environ["RANK"])
-        device = torch.device(f"cuda:{rank}")
+        device = torch.device("cuda", int(os.environ["LOCAL_RANK"]))
         torch.cuda.set_device(device)
         args.output = args.output / f"member_{rank:02d}"
     else:
@@ -199,10 +198,8 @@ def main():
     _, sample_target = train_loader.dataset[0]
     height, width = sample_target.shape[-2:]
 
-    if distributed:
-        model = DeepEnsemble([DeepEnsembleMember(ConvRecon(3, height, width, out_channels=6))])
-    else:
-        model = make_model(args.model, height, width, len(train_loader.dataset))
+    model = make_model(args.model, height, width, len(train_loader.dataset),
+                       ensemble_members=1 if distributed else 10)
     model = model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, weight_decay=INITIAL_WEIGHT_DECAY)
 
@@ -215,6 +212,8 @@ def main():
 
     if args.resume is not None:
         saved = torch.load(args.resume, map_location="cpu", weights_only=False)
+        if saved["method"] != args.model:
+            raise ValueError(f"Checkpoint method {saved['method']} differs from requested {args.model}")
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         history, global_step = saved["history"], saved["global_step"]

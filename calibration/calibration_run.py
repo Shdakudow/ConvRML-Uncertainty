@@ -100,7 +100,7 @@ def main():
     model.load_state_dict(checkpoint_weights)
     model = model.to(device).eval()
     method = saved["method"]
-    if method in ("ensemble", "mcdropout"):
+    if method in ("ensemble", "ensemble_mse", "mcdropout"):
         calibrator = GlobalGridCalibration(model, method)
     elif method == "qutcc":
         calibrator = QUTCCCalibration(model)
@@ -134,7 +134,7 @@ def main():
     if (fitted is not None
             and fitted["provenance"].get("calibrator", "QUTCCCalibration" if method == "qutcc" else "KRCPS") == provenance["calibrator"]
             and (method != "im2im" or "native_width_scale" in fitted["parameters"])
-            and (method not in ("ensemble", "mcdropout") or
+            and (method not in ("ensemble", "ensemble_mse", "mcdropout") or
                  (fitted["parameters"].get("grid_size") == calibrator.grid_size and
                   fitted["parameters"].get("max_scale") == calibrator.max_scale))
             and fitted["provenance"].get("stochastic_passes") == provenance.get("stochastic_passes")

@@ -2,12 +2,13 @@
 
 from ConvNeXt import ConvRecon
 from .ensemble_nll import DeepEnsemble, DeepEnsembleMember
+from .ensemble_mse import DeepEnsemble as MSEEnsemble, MSEEnsembleMember
 from .im2im import Im2im
 from .mcdropout import MCDropout
 from .qutcc import QUTCC
 
 
-def make_model(name, height, width, dataset_size):
+def make_model(name, height, width, dataset_size, *, ensemble_members=10):
     def backbone(channels=3):
         return ConvRecon(3, height, width, out_channels=channels)
 
@@ -15,7 +16,10 @@ def make_model(name, height, width, dataset_size):
         "qutcc": lambda: QUTCC(backbone()),
         "im2im": lambda: Im2im.from_convnext(height, width),
         "ensemble": lambda: DeepEnsemble(
-            [DeepEnsembleMember(backbone(6)) for _ in range(10)]  # RGB mean and variance.
+            [DeepEnsembleMember(backbone(6)) for _ in range(ensemble_members)]  # RGB mean and variance.
+        ),
+        "ensemble_mse": lambda: MSEEnsemble(
+            [MSEEnsembleMember(backbone(6)) for _ in range(ensemble_members)]
         ),
         "mcdropout": lambda: MCDropout(backbone(), dataset_size),
     }

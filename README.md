@@ -33,7 +33,7 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 python models/dps_lm.py --model 256x256_diffusion_uncond.pt --measurement capture.tiff --psf psf.tiff --output recon.png
 ```
 
-For repeated draws, import `load_prior`, `prepare`, and `draw` from `models.dps_lm` to reuse the prior and optical operator. The NLL ensemble accepts `--model ensemble_nll` and the original `ensemble` identifier.
+For repeated draws, import `load_prior`, `prepare`, and `draw` from `models.dps_lm` to reuse the prior and optical operator. Train the MSE ensemble with `python train.py --model ensemble_mse --manifest <manifest.json> --output <run-directory>`. Each member minimizes RGB reconstruction MSE. The NLL ensemble accepts `--model ensemble_nll` and the original `ensemble` identifier.
 
 **Training (ConvNeXt models):** 50 epochs, AdamW, physical batch size 10, 9-epoch linear warmup 1e-5 → 1e-4, cosine decay to 1e-9. Weight decay cosine-annealed 1e-4 → 0. Checkpoint selection: cumulative best validation SSIM, saved every 5 epochs.
 
