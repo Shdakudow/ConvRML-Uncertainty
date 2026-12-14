@@ -1,7 +1,7 @@
 """The four models use the same ConvNeXt reconstruction backbone."""
 
 from ConvNeXt import ConvRecon
-from .ensemble import DeepEnsemble, DeepEnsembleMember
+from .ensemble_nll import DeepEnsemble, DeepEnsembleMember
 from .im2im import Im2im
 from .mcdropout import MCDropout
 from .qutcc import QUTCC
@@ -19,4 +19,4 @@ def make_model(name, height, width, dataset_size):
         ),
         "mcdropout": lambda: MCDropout(backbone(), dataset_size),
     }
-    return factories[name]()
+    return factories["ensemble" if name == "ensemble_nll" else name]()

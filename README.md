@@ -5,7 +5,7 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 | Path | What it does |
 | --- | --- |
 | `ConvNeXt/backbone.py` | Shared encoder + decoder; ConvNeXt-Tiny with optional FiLM conditioning |
-| `models/` | One file per method: `qutcc.py`, `im2im.py`, `ensemble.py`, `mcdropout.py`, `common.py` |
+| `models/` | One file per method: `qutcc.py`, `im2im.py`, `ensemble_nll.py`, `ensemble_mse.py`, `dps_lm.py`, `mcdropout.py`, `common.py` |
 | `dataloader.py` | Manifest-driven dataset loader; supports PNG/TIFF/JPEG and MIRFLICKR `.npy` |
 | `train.py` | Training entry point for all four models; also handles ensemble member jobs |
 | `calibration/` | Fits and evaluates calibration for a given checkpoint |
@@ -27,7 +27,15 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 
 **MC dropout:** Training uses one stochastic pass per batch with dropout probability 0.1. For the reported calibrated intervals, the model draws 50 predictions with dropout active and BatchNorm frozen. The grid calibrator uses their mean and population variance. The standalone `model.bounds()` also adds an observation-noise term to the variance.
 
-**Training (all models):** 50 epochs, AdamW, physical batch size 10, 9-epoch linear warmup 1e-5 → 1e-4, cosine decay to 1e-9. Weight decay cosine-annealed 1e-4 → 0. Checkpoint selection: cumulative best validation SSIM, saved every 5 epochs.
+**DPS-LM** is a standalone reconstruction sampler. Run one posterior draw using a measurement, the measured PSF, and the unconditional 256×256 ImageNet ADM checkpoint:
+
+```sh
+python models/dps_lm.py --model 256x256_diffusion_uncond.pt --measurement capture.tiff --psf psf.tiff --output recon.png
+```
+
+For repeated draws, import `load_prior`, `prepare`, and `draw` from `models.dps_lm` to reuse the prior and optical operator. The NLL ensemble accepts `--model ensemble_nll` and the original `ensemble` identifier.
+
+**Training (ConvNeXt models):** 50 epochs, AdamW, physical batch size 10, 9-epoch linear warmup 1e-5 → 1e-4, cosine decay to 1e-9. Weight decay cosine-annealed 1e-4 → 0. Checkpoint selection: cumulative best validation SSIM, saved every 5 epochs.
 
 ## Calibration
 

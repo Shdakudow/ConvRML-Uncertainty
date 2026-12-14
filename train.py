@@ -15,7 +15,7 @@ from dataloader import get_loaders
 from models import make_model
 from models.common import INITIAL_WEIGHT_DECAY
 from ConvNeXt import ConvRecon
-from models.ensemble import DeepEnsemble, DeepEnsembleMember
+from models.ensemble_nll import DeepEnsemble, DeepEnsembleMember
 
 EPOCHS = 50
 
@@ -174,11 +174,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument(
-        "--model", choices=["qutcc", "im2im", "ensemble", "mcdropout"], required=True
+        "--model", choices=["qutcc", "im2im", "ensemble_nll", "ensemble", "mcdropout"], required=True
     )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
+    if args.model == "ensemble_nll":
+        args.model = "ensemble"  # Stable method ID used in released checkpoints and calibration.
 
     # Distributed ensemble: torchrun sets RANK automatically; each rank trains one member.
     # Usage: torchrun --nproc_per_node=10 train.py --model ensemble ...
