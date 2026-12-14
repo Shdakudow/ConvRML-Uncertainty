@@ -4,6 +4,7 @@
   "manifest": "diffusercam_split.json",
   "manifest_sha256": "f20fd920c49160709a7fba779c1defe4dca3f1e1aad3d4d7480759839df5fbfd",
   "method": "im2im",
+  "calibrator": "KRCPS",
   "selected_epoch": 49,
   "selected_through_epoch": 50,
   "validation_ssim": 0.9233237504959106,
@@ -12,7 +13,8 @@
   "training_weights_changed": false,
   "test_used_for_fitting": false,
   "calibration": {
-    "procedure": "K-RCPS with held-out Hoeffding-Bentkus calibration",
+    "procedure": "K-RCPS with native width scaling and held-out Hoeffding-Bentkus calibration",
+    "native_width_scale": 0.9776010513305664,
     "lambda_map": {
       "shape": [
         300,
@@ -30,10 +32,10 @@
     "n_optimization_images": 10,
     "optimization_indices_count": 10,
     "calibration_indices_count": 2038,
-    "calibration_coverage": 0.9372793212532997,
+    "calibration_coverage": 0.9121690314578563,
     "crossing": 0.0,
     "target_met": true,
-    "hb_pvalue": 4.50131842426971e-09,
+    "hb_pvalue": 0.09395430174146002,
     "certificate_passed": true,
     "hb_iterations": 40,
     "endpoint_clipping": [
@@ -43,15 +45,15 @@
   },
   "test": {
     "n_images": 5000,
-    "coverage": 0.9372978782407407,
+    "coverage": 0.9115069773148148,
     "crossing": 0.0,
-    "mean_interval_width": 0.03364905554470486,
-    "mean_interval_width_in_image_range": 0.03364905554470486,
+    "mean_interval_width": 0.03290102477575232,
+    "mean_interval_width_in_image_range": 0.03290102477575232,
     "psnr": 34.58381652832031,
     "ssim": 0.9235367178916931,
     "lpips": 0.13723604575395584
   },
-  "reconstruction_metrics": "Raw PSNR/SSIM; LPIPS uses a clipped [0,1] copy",
-  "coverage_definition": "Fraction of RGB pixel-channel targets inside the interval",
-  "width_definition": "Nonnegative interval length; also reported after intersection with [0,1]"
+  "reconstruction_metrics": "PSNR and SSIM computed on raw predictions; LPIPS on predictions clipped to [0,1]",
+  "coverage_definition": "Fraction of RGB pixel-channel values in [lower, upper]",
+  "width_definition": "Mean of max(upper \u2212 lower, 0); also reported after clipping bounds to [0,1]"
 }

@@ -1,7 +1,8 @@
 """Calibrate frozen reconstruction models to achieve 90% pixel coverage on held-out data.
 
 KRCPS fits a spatially varying expansion map λ(x,y) ≥ 0 and certifies coverage via the
-Hoeffding-Bentkus bound. QUTCCCalibration searches for quantile inputs (q_lo, q_hi) that
+Hoeffding-Bentkus bound. A shared scale can shrink already-valid native bounds.
+QUTCCCalibration searches for quantile inputs (q_lo, q_hi) that
 achieve the target jointly across all pixels.
 """
 
@@ -21,7 +22,8 @@ from calibration.krcps_optimization import SETTINGS, _optimize_group_lambdas
 
 class KRCPS:
     """K-RCPS calibration: fits a per-pixel expansion map λ(x,y) ≥ 0 on a held-out subset,
-    then shrinks it until the Hoeffding-Bentkus test certifies ≥90% coverage (α=0.1, δ=0.1).
+    then selects bounds using a held-out Hoeffding-Bentkus test (α=0.1, δ=0.1).
+    If the native bounds pass, a shared scale can reduce their half-widths.
     """
 
     def __init__(self, model):
@@ -57,11 +59,20 @@ class KRCPS:
         return lower
 
     @staticmethod
-    def _risk(target, lower, upper, expansion):
-        """Fraction of pixel values outside the interval after applying expansion."""
-        lower = (lower - expansion).clip(0, 1)
-        upper = (upper + expansion).clip(0, 1)
-        return float(((target < lower) | (target > upper)).float().mean())
+    def _interval(lower, upper, expansion, scale):
+        if scale < 1:
+            midpoint = (lower + upper) / 2
+            lower = torch.lerp(midpoint, lower, scale)
+            upper = torch.lerp(midpoint, upper, scale)
+        return (lower - expansion).clip(0, 1), (upper + expansion).clip(0, 1)
+
+    def _risk(self, target, lower, upper, expansion, scale=1.0):
+        """Compute RGB miss rate in chunks to limit temporary device memory."""
+        misses = target.new_zeros((), dtype=torch.int64)
+        for y, lo, hi in zip(target.split(10), lower.split(10), upper.split(10)):
+            lo, hi = self._interval(lo, hi, expansion, scale)
+            misses += ((y < lo) | (y > hi)).sum()
+        return misses.item() / target.numel()
 
     def _cache_predictions(self, loader, device, folder, shape):
         """Run inference once and write targets and bounds to memory-mapped disk arrays.
@@ -107,10 +118,29 @@ class KRCPS:
         )
         return membership.to(device) @ group_offsets + SETTINGS["lambda_max"]
 
-    def _select_expansion(self, target, lower, upper, expansion):
-        """Shrink λ by stepsize until the next step would fail the HB certificate; return the tightest passing map."""
+    def _select_expansion(self, target, lower, upper, fit_expansion):
+        """Search native width scales below one or spatial padding above the native bounds."""
         n_cal = len(target)
         threshold = self._accepted_risk(n_cal)
+        zero = lower.new_zeros(lower.shape[-2:])
+        native_risk = self._risk(target, lower, upper, zero)
+        if native_risk <= threshold:
+            # Continue the nested search inside the native interval, down to its midpoint.
+            failing, passing = 0.0, 1.0
+            passing_risk = native_risk
+            point_risk = self._risk(target, lower, upper, zero, scale=0.0)
+            if point_risk <= threshold:
+                return zero, 0.0, point_risk
+            while passing - failing > 1e-6:
+                scale = (passing + failing) / 2
+                risk = self._risk(target, lower, upper, zero, scale)
+                if risk <= threshold:
+                    passing, passing_risk = scale, risk
+                else:
+                    failing = scale
+            return zero, passing, passing_risk
+
+        expansion = fit_expansion()
         risk = self._risk(target, lower, upper, expansion)
         selected = expansion.clone()
         selected_risk = risk
@@ -124,7 +154,7 @@ class KRCPS:
             expansion = F.relu(expansion - SETTINGS["stepsize"])
             risk = self._risk(target, lower, upper, expansion)
 
-        return selected, selected_risk
+        return selected, 1.0, selected_risk
 
     @torch.inference_mode()
     def fit(self, loader, device):
@@ -148,15 +178,17 @@ class KRCPS:
         with tempfile.TemporaryDirectory() as folder:
             shape = (n, *loader.dataset[0][1].shape)
             arrays = self._cache_predictions(ordered_loader, device, folder, shape)
-            expansion = self._initial_expansion(arrays, n_opt, device)
             target, lower, upper = (
                 torch.from_numpy(array[n_opt:]).to(device) for array in arrays
             )
-            selected, selected_risk = self._select_expansion(target, lower, upper, expansion)
+            selected, scale, selected_risk = self._select_expansion(
+                target, lower, upper, lambda: self._initial_expansion(arrays, n_opt, device)
+            )
             n_cal = n - n_opt
             pvalue = self._hb_pvalue(selected_risk, n_cal)
             self.parameters = dict(
-                procedure="K-RCPS with held-out Hoeffding-Bentkus calibration",
+                procedure="K-RCPS with native width scaling and held-out Hoeffding-Bentkus calibration",
+                native_width_scale=scale,
                 lambda_map=selected.cpu(),
                 alpha=SETTINGS["alpha"],
                 delta=SETTINGS["delta"],
@@ -180,12 +212,14 @@ class KRCPS:
 
     @torch.inference_mode()
     def predict(self, image):
-        """Apply the fitted λ map: [min(f,g)−λ, max(f,g)+λ], clipped to [0,1]."""
+        """Scale native half-widths, apply spatial padding and clip to [0,1]."""
         center, first, second = self.model.bounds(image)
         expansion = self.parameters["lambda_map"].to(image.device)
         # min/max swap handles any crossed bounds the model may produce.
-        lower = (torch.minimum(first, second) - expansion).clip(0, 1)
-        upper = (torch.maximum(first, second) + expansion).clip(0, 1)
+        lower, upper = self._interval(
+            torch.minimum(first, second), torch.maximum(first, second),
+            expansion, self.parameters.get("native_width_scale", 1.0),
+        )
         return center, lower, upper
 
 

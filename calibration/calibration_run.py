@@ -133,6 +133,7 @@ def main():
               if parameters_file.exists() else None)
     if (fitted is not None
             and fitted["provenance"].get("calibrator", "QUTCCCalibration" if method == "qutcc" else "KRCPS") == provenance["calibrator"]
+            and (method != "im2im" or "native_width_scale" in fitted["parameters"])
             and (method not in ("ensemble", "mcdropout") or
                  (fitted["parameters"].get("grid_size") == calibrator.grid_size and
                   fitted["parameters"].get("max_scale") == calibrator.max_scale))

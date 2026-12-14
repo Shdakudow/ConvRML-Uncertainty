@@ -10,7 +10,7 @@ Choose a model to download its selected checkpoint as a PyTorch file. Each model
 | MIRFLICKR | [Gaussian NLL ensemble](mirflickr/ensemble/) | 49 | Shared λ = 0.90045023 (2,000 grid points) | 90.519% | 90.309% | 0.13664 |
 | MIRFLICKR | [MC dropout](mirflickr/mcdropout/) | 44 | Shared λ = 3.0015008 (2,000 grid points) | 90.056% | 90.076% | 0.10788 |
 | DiffuserCam | [QUTCC](diffusercam/qutcc/) | 48 | q lower = 0.098632812, q upper = 0.90820312 | 90.053% | 90.080% | 0.02764 |
-| DiffuserCam | [Im2im](diffusercam/im2im/) | 49 | Spatial offset (min 0, mean 0, max 0) | 93.728% | 93.730% | 0.03365 |
+| DiffuserCam | [Im2im](diffusercam/im2im/) | 49 | Width scale 0.9776010513, spatial offset 0 | 91.217% | 91.151% | 0.03290 |
 | DiffuserCam | [Deep ensemble](diffusercam/ensemble/) | 50 | Shared λ = 0.62531263 (2,000 grid points) | 90.273% | 90.289% | 0.03677 |
 | DiffuserCam | [MC dropout](diffusercam/mcdropout/) | 49 | Shared λ = 2.2261131 (2,000 grid points) | 90.065% | 89.883% | 0.02708 |
 
