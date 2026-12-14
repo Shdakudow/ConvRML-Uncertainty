@@ -23,6 +23,11 @@ smoothed = correlations(gaussian_blur(error), gaussian_blur(width))
 
 ### MIRFLICKR uncertainty failures
 
+[Width-stratified risk](width_stratified_risk.py) measures misses by interval-width quartile.
+[Patch error correlations](patch_error_correlations.py) measures local Pearson and Spearman
+correlations between reconstruction error and interval width. The MIRFLICKR runner feeds
+the same predictions to both methods.
+
 Run each method on the full paired test split with its released checkpoint and original
 split manifest. The runner checks both SHA-256 hashes against the weights metadata.
 Python 3.11+, NumPy, SciPy ≥1.14 and the repository inference dependencies are required.
