@@ -1,4 +1,4 @@
-# MIRFLICKR · MC dropout
+# MIRFLICKR · MC dropout · ConvNeXt-Tiny
 
 [Download best weights (.pt)](https://github.com/Shdakudow/ConvRML-Uncertainty/releases/download/uq-weights-20261120/mirflickr-mcdropout-selected-50pass.pt) · Epoch 44 · Validation SSIM 0.81531
 
@@ -10,10 +10,9 @@ Run from the repository root with the downloaded checkpoint in the current direc
 
 ```python
 import torch
-from models import make_model
+from models import model_from_checkpoint
 
 checkpoint = torch.load("mirflickr-mcdropout-selected-50pass.pt", map_location="cpu", weights_only=True)
-model = make_model(checkpoint["method"], checkpoint["height"], checkpoint["width"], checkpoint["dataset_size"])
-model.load_state_dict(checkpoint["model"])
+model = model_from_checkpoint(checkpoint)
 model.eval()
 ```

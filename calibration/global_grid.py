@@ -15,8 +15,6 @@ from scipy.optimize import brentq
 from scipy.special import xlogy
 from scipy.stats import binom
 
-from models.common import gaussian_interval_from_mean_variance
-
 
 def HB_mu_plus(muhat: float, n: int, delta: float) -> float:
     def _tailprob(mu):
@@ -113,14 +111,6 @@ class GlobalGridCalibration:
         self.max_scale, self.grid_size = (50, 2000)
         self.parameters = {}
 
-    def _native_bounds(self, image):
-        if self.method in ("ensemble", "ensemble_mse"):
-            return self.model.bounds(image)
-        draws = self.model.predict_samples(image)
-        variance, center = torch.var_mean(draws, dim=0, unbiased=False)
-        lower, upper = gaussian_interval_from_mean_variance(center, variance)
-        return center, lower, upper
-
     @torch.inference_mode()
     def fit(self, loader, device):
         """Cache native intervals once, then fit one multiplier on the calibration split."""
@@ -129,7 +119,7 @@ class GlobalGridCalibration:
         with TemporaryDirectory() as directory:
             batch_files = []
             for image, target in loader:
-                center, lower, upper = self._native_bounds(image.to(device))
+                center, lower, upper = self.model.bounds(image.to(device))
                 output = torch.stack((lower, center, upper), dim=1)
                 path = Path(directory) / f"{len(batch_files)}.pt"
                 torch.save((output.cpu(), target.cpu()), path)
@@ -151,6 +141,6 @@ class GlobalGridCalibration:
 
     @torch.inference_mode()
     def predict(self, image):
-        center, lower, upper = self._native_bounds(image)
+        center, lower, upper = self.model.bounds(image)
         lower, upper = scaled_bounds(center, lower, upper, self.parameters["scale"])
         return center, lower, upper

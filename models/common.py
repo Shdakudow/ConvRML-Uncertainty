@@ -3,7 +3,6 @@
 import torch
 
 # Initial AdamW weight decay (step 0); co-scheduled with the learning rate on a cosine decay.
-# MCDropout also reads this at inference as the precision term in the Gaussian process variance approximation.
 INITIAL_WEIGHT_DECAY = 1e-4
 
 # 95th percentile of N(0,1); symmetric [−z, +z] covers 90% probability mass.

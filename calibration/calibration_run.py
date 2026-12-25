@@ -12,9 +12,10 @@ from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMe
 from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 
 from calibration.calibration import KRCPS, QUTCCCalibration
+from calibration.empirical_k5 import EmpiricalK5
 from calibration.global_grid import GlobalGridCalibration
 from dataloader import ImagePairs
-from models import make_model
+from models import model_from_checkpoint
 from models.mcdropout import MC_PASSES
 from train import save_checkpoint
 
@@ -69,7 +70,7 @@ def compact_parameters(parameters):
     for name, value in parameters.items():
         if isinstance(value, torch.Tensor):
             compact[name] = dict(shape=list(value.shape), minimum=float(value.min()),
-                                 mean=float(value.mean()), maximum=float(value.max()))
+                                 mean=float(value.float().mean()), maximum=float(value.max()))
         elif name.endswith("_indices"):
             compact[name + "_count"] = len(value)
         else:
@@ -88,22 +89,27 @@ def main():
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--mirflickr-k5", action="store_true",
+                        help="Fit the MIRFLICKR Im2im comparison with five empirical group scales.")
     args = parser.parse_args()
 
     torch.manual_seed(777)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     saved = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
-    model = make_model(saved["method"], saved["height"], saved["width"], saved["dataset_size"])
+    if args.mirflickr_k5 and saved["method"] != "im2im":
+        parser.error("--mirflickr-k5 applies only to Im2im")
+    model = model_from_checkpoint(saved)
     # Compare against the same canonical names even for older ensemble/dropout weights.
     checkpoint_weights = {key.replace("baseModel.", "backbone."): value
                           for key, value in saved["model"].items()}
-    model.load_state_dict(checkpoint_weights)
     model = model.to(device).eval()
     method = saved["method"]
     if method in ("ensemble", "ensemble_mse", "mcdropout"):
         calibrator = GlobalGridCalibration(model, method)
     elif method == "qutcc":
         calibrator = QUTCCCalibration(model)
+    elif args.mirflickr_k5:
+        calibrator = EmpiricalK5(model)
     else:
         calibrator = KRCPS(model)
     args.output.mkdir(parents=True, exist_ok=True)
@@ -114,6 +120,7 @@ def main():
         manifest=str(args.manifest.resolve()),
         manifest_sha256=sha256(args.manifest),
         method=method,
+        model_size=saved.get("model_size", "tiny"),
         calibrator=type(calibrator).__name__,
         selected_epoch=saved["epoch"],
         selected_through_epoch=saved.get("selected_through_epoch", saved["epoch"]),
@@ -133,7 +140,7 @@ def main():
               if parameters_file.exists() else None)
     if (fitted is not None
             and fitted["provenance"].get("calibrator", "QUTCCCalibration" if method == "qutcc" else "KRCPS") == provenance["calibrator"]
-            and (method != "im2im" or "native_width_scale" in fitted["parameters"])
+            and (not isinstance(calibrator, KRCPS) or "native_width_scale" in fitted["parameters"])
             and (method not in ("ensemble", "ensemble_mse", "mcdropout") or
                  (fitted["parameters"].get("grid_size") == calibrator.grid_size and
                   fitted["parameters"].get("max_scale") == calibrator.max_scale))

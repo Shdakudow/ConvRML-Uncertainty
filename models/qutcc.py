@@ -58,7 +58,7 @@ class QUTCC(nn.Module):
         angles = q[:, None] * frequencies[None]
         embedding = self.embedding(torch.cat((angles.cos(), angles.sin()), dim=1))
         height, width = image.shape[-2:]
-        # The ConvNeXt-Tiny encoder applies a total spatial stride of 32 (4× patchify stem, then three 2× downsampling layers).
+        # Both ConvNeXt encoders apply a total spatial stride of 32 (4× patchify stem, then three 2× downsampling layers).
         x = F.pad(image, (0, (-width) % 32, 0, (-height) % 32), mode="replicate")
 
         features = []

@@ -41,6 +41,14 @@ The same command accepts `qutcc`, `im2im`, and `mcdropout`. It uses the publishe
 calibration parameters, 50 dropout passes, or the population variance of the ten MSE
 ensemble member predictions, as appropriate. Quartile metrics use raw intervals. For patch correlations both complete maps are Gaussian-blurred at σ = 2 pixels as specified in the MRI paper.
 
+For a newly trained Tiny or Small checkpoint, supply its own fitted parameters. The runner reads the backbone size from the checkpoint and verifies that the parameters match both the checkpoint and the manifest.
+
+```sh
+python -m evaluation.mirflickr_diagnostics qutcc runs/small/qutcc/best_through_epoch_050.pt \
+  mirflickr_split.json runs/small/qutcc/diagnostics.json \
+  --parameters runs/small/qutcc/calibration/parameters.pt
+```
+
 - **Original Im2im code** (`im2im_reference`). The released evaluator samples one signed interval width per image, adds uniform jitter below 1e-6, and groups **image-wide** miss rates by the sampled widths. Our MIT-attributed adaptation uses its PyTorch quantile and bucketize operations, with independent seeded sampling and jitter for reproducibility. Sampled widths at or below zero after jitter fall outside the upstream bins and their count is reported. [Pinned upstream implementation](https://github.com/aangelopoulos/im2im-uq/blob/92124f5f5ac6954eb66f03e20735d8f12f47b797/core/calibration/calibrate_model.py#L31-L60)
 - **All-channel extension** (`quartiles`). Pool raw RGB-channel intervals over the test split
   separately for each method. Compute the three test-width quartiles and count misses

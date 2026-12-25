@@ -70,6 +70,15 @@ def restore_rng(state):
         torch.cuda.set_rng_state_all(state["cuda"])
 
 
+def member_batches(loader, epoch, member_index):
+    """Share batch membership, with an independent batch order for each member."""
+    with torch.random.fork_rng(devices=[]):
+        torch.set_rng_state(torch.Generator().manual_seed(777 + epoch).get_state())
+        batches = list(loader.batch_sampler)
+    generator = torch.Generator().manual_seed(777 + 10 * epoch + member_index)
+    return [batches[i] for i in torch.randperm(len(batches), generator=generator).tolist()]
+
+
 def _make_member_loader(train_loader, batch_order):
     return DataLoader(
         train_loader.dataset, batch_sampler=batch_order,
@@ -108,14 +117,17 @@ def train(model, train_loader, validation_loader, optimizer, device,
     _, sample_target = train_loader.dataset[0]
     height, width = sample_target.shape[-2:]
 
-    perceptual = (
+    perceptual = None if args.ensemble_member is not None else (
         LearnedPerceptualImagePatchSimilarity(net_type="alex", normalize=True, reduction="none")
         .to(device).eval().requires_grad_(False)
     )
 
     for epoch in range(completed_epoch + 1, EPOCHS + 1):
-        batches = list(train_loader.batch_sampler)
-        if isinstance(model, DeepEnsemble):
+        if args.ensemble_member is not None:
+            members = model.members
+            orders = [member_batches(train_loader, epoch, args.ensemble_member)]
+        elif isinstance(model, DeepEnsemble):
+            batches = list(train_loader.batch_sampler)
             members = model.members
             orders = [
                 [batches[i] for i in torch.randperm(len(batches)).tolist()]
@@ -123,18 +135,20 @@ def train(model, train_loader, validation_loader, optimizer, device,
             ]
         else:
             members = [model]
-            orders = [batches]
+            orders = [list(train_loader.batch_sampler)]
+        divisor = 10 if args.ensemble_member is not None else len(members)
         losses = [
             train_epoch(
                 member, _make_member_loader(train_loader, order),
-                optimizer, device, global_step, total_steps, loss_divisor=len(members),
+                optimizer, device, global_step, total_steps, loss_divisor=divisor,
             )
             for member, order in zip(members, orders)
         ]
         loss = sum(losses) / len(losses)
         global_step += len(train_loader)
 
-        scores = validate(model, validation_loader, perceptual, device)
+        scores = (validate(model, validation_loader, perceptual, device)
+                  if args.ensemble_member is None else {})
         row = dict(epoch=epoch, loss=loss, **scores,
                    learning_rate=optimizer.param_groups[0]["lr"],
                    weight_decay=optimizer.param_groups[0]["weight_decay"])
@@ -142,7 +156,13 @@ def train(model, train_loader, validation_loader, optimizer, device,
         print(json.dumps(row), flush=True)
         (args.output / "history.json").write_text(json.dumps(history, indent=2) + "\n")
 
-        if scores["ssim"] > best_ssim:
+        metadata = dict(method=args.model, model_size=args.model_size, epoch=epoch,
+                        height=height, width=width, dataset_size=len(train_loader.dataset))
+        if args.ensemble_member is not None:
+            metadata["ensemble_member"] = args.ensemble_member
+            save_checkpoint(dict(model=model.state_dict(), **metadata),
+                            args.output / f"epoch_{epoch:03d}.pt")
+        elif scores["ssim"] > best_ssim:
             best_ssim = scores["ssim"]
             best_checkpoint = dict(
                 # Clones to CPU so that subsequent optimizer updates do not mutate
@@ -151,19 +171,17 @@ def train(model, train_loader, validation_loader, optimizer, device,
                     name: value.detach().cpu().clone()
                     for name, value in model.state_dict().items()
                 },
-                epoch=epoch, method=args.model, validation_ssim=best_ssim,
-                height=height, width=width, dataset_size=len(train_loader.dataset),
+                validation_ssim=best_ssim, **metadata,
             )
         # Snapshot the best model so far every 5 epochs for mid-run analysis.
-        if epoch % 5 == 0:
+        if args.ensemble_member is None and epoch % 5 == 0:
             torch.save(
                 dict(best_checkpoint, selected_through_epoch=epoch),
                 args.output / f"best_through_epoch_{epoch:03d}.pt",
             )
         save_checkpoint(dict(
             model=model.state_dict(), optimizer=optimizer.state_dict(),
-            epoch=epoch, method=args.model, history=history,
-            height=height, width=width, dataset_size=len(train_loader.dataset),
+            history=history, **metadata,
             global_step=global_step, best_ssim=best_ssim, best_checkpoint=best_checkpoint,
             rng=rng_state(),
         ), args.output / "latest.pt")
@@ -175,6 +193,10 @@ def main():
     parser.add_argument(
         "--model", choices=["qutcc", "im2im", "ensemble_nll", "ensemble", "ensemble_mse", "mcdropout"], required=True
     )
+    parser.add_argument("--model-size", choices=("tiny", "small"),
+                        help="ConvNeXt encoder size. Defaults to Tiny or the resumed checkpoint size.")
+    parser.add_argument("--ensemble-member", type=int, choices=range(10),
+                        help="Train one MSE member (0–9) for joint epoch selection.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
@@ -184,6 +206,10 @@ def main():
     # Distributed ensemble: torchrun sets RANK automatically; each rank trains one member.
     # Usage: torchrun --nproc_per_node=10 train.py --model ensemble_mse ...
     distributed = args.model in ("ensemble", "ensemble_mse") and "RANK" in os.environ
+    if args.ensemble_member is not None:
+        if args.model != "ensemble_mse" or distributed:
+            parser.error("--ensemble-member requires ensemble_mse in a standalone process")
+        args.output = args.output / f"member_{args.ensemble_member:02d}"
     if distributed:
         rank = int(os.environ["RANK"])
         device = torch.device("cuda", int(os.environ["LOCAL_RANK"]))
@@ -193,13 +219,32 @@ def main():
         rank = 0
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+    saved = None
+    if args.resume is not None:
+        saved = torch.load(args.resume, map_location="cpu", weights_only=False)
+        size = saved.get("model_size", "tiny")
+        if args.model_size is not None and args.model_size != size:
+            parser.error(f"Checkpoint uses ConvNeXt-{size}, requested {args.model_size}")
+        if saved["method"] != args.model or saved.get("ensemble_member") != args.ensemble_member:
+            parser.error("Resume requires the same method and ensemble member")
+        args.model_size = size
+    args.model_size = args.model_size or "tiny"
+
     torch.manual_seed(777 + rank)
     train_loader, validation_loader = get_loaders(args.manifest)
     _, sample_target = train_loader.dataset[0]
     height, width = sample_target.shape[-2:]
 
-    model = make_model(args.model, height, width, len(train_loader.dataset),
-                       ensemble_members=1 if distributed else 10)
+    # Each standalone worker starts at the same point in the initialization
+    # sequence as its member in a ten-network ensemble seeded once with 777.
+    def build_model(count):
+        return make_model(args.model, height, width, len(train_loader.dataset),
+                          model_size=args.model_size, ensemble_members=count)
+
+    if args.ensemble_member is not None:
+        for _ in range(args.ensemble_member):
+            build_model(1)
+    model = build_model(1 if distributed or args.ensemble_member is not None else 10)
     model = model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, weight_decay=INITIAL_WEIGHT_DECAY)
 
@@ -210,17 +255,16 @@ def main():
     best_checkpoint = None
     completed_epoch = 0
 
-    if args.resume is not None:
-        saved = torch.load(args.resume, map_location="cpu", weights_only=False)
-        if saved["method"] != args.model:
-            raise ValueError(f"Checkpoint method {saved['method']} differs from requested {args.model}")
+    if saved is not None:
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         history, global_step = saved["history"], saved["global_step"]
         completed_epoch = saved["epoch"]
         best_ssim, best_checkpoint = saved["best_ssim"], saved["best_checkpoint"]
+        if best_checkpoint is not None:
+            best_checkpoint["model_size"] = args.model_size
         restore_rng(saved["rng"])
-        del saved
+        saved = None
 
     train(model, train_loader, validation_loader, optimizer, device,
           total_steps, completed_epoch, history, global_step,

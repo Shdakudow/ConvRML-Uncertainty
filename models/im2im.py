@@ -13,9 +13,9 @@ class Im2im(nn.Module):
         self.backbone = backbone
 
     @classmethod
-    def from_convnext(cls, height, width):
+    def from_convnext(cls, height, width, *, model_size="tiny"):
         """Build the shared decoder with a 64-feature to 9-channel output convolution."""
-        return cls(ConvRecon(3, height, width, out_channels=9))
+        return cls(ConvRecon(3, height, width, model_size=model_size, out_channels=9))
 
     def forward(self, image):
         output = self.backbone(image)

@@ -1,13 +1,19 @@
 # ConvRML-Uncertainty
 
-Uncertainty quantification for lensless imaging reconstruction. Four methods built on a shared ConvNeXt-Tiny backbone.
+Four methods for uncertainty quantification in lensless image reconstruction. Choose the ConvNeXt encoder with `--model-size`. Both sizes use stage widths of 96, 192, 384 and 768 channels and the same decoder.
+
+| Encoder | Blocks per stage | Training option | Git tag |
+| --- | --- | --- | --- |
+| ConvNeXt-Tiny | 3, 3, 9, 3 | `--model-size tiny` (default) | [convnext-tiny](https://github.com/Shdakudow/ConvRML-Uncertainty/tree/convnext-tiny) (previous code) |
+| ConvNeXt-Small | 3, 3, 27, 3 | `--model-size small` | [convnext-small](https://github.com/Shdakudow/ConvRML-Uncertainty/tree/convnext-small) (both sizes) |
 
 | Path | What it does |
 | --- | --- |
-| `ConvNeXt/backbone.py` | Shared encoder + decoder; ConvNeXt-Tiny with optional FiLM conditioning |
-| `models/` | One file per method: `qutcc.py`, `im2im.py`, `ensemble_nll.py`, `ensemble_mse.py`, `dps_lm.py`, `mcdropout.py`, `common.py` |
+| `ConvNeXt/backbone.py` | Tiny and Small encoders with optional FiLM conditioning and a shared decoder design |
+| `models/` | Model definitions, training losses and checkpoint loading |
 | `dataloader.py` | Manifest-driven dataset loader; supports PNG/TIFF/JPEG and MIRFLICKR `.npy` |
-| `train.py` | Training entry point for all four models; also handles ensemble member jobs |
+| `train.py` | Training entry point for all four models |
+| `select_ensemble.py` | Selects the best joint epoch after training ten MSE members separately |
 | `calibration/` | Fits and evaluates calibration for a given checkpoint |
 | `evaluation/` | Per-image AUSE, Spearman/Pearson, Gaussian smoothing, coverage and raw interval width. [Usage](evaluation/README.md) |
 | `weights/` | Pretrained checkpoints, calibration parameters, and test results |
@@ -18,14 +24,14 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 | --- | --- | --- |
 | QUTCC | One RGB quantile image for the supplied `q` | Pinball loss at a randomly sampled `q` per image |
 | Im2im | Lower, center, and upper RGB images | Center MSE plus lower/upper pinball losses |
-| Deep ensemble | Ten independent RGB mean/variance predictors | Mean Gaussian NLL across the ten members |
+| Deep ensemble | Mean and population variance across ten RGB reconstructions | MSE per member |
 | MC dropout | Mean and variance from 50 stochastic passes | MSE |
 
-**QUTCC:** `q` is embedded and injected via FiLM after encoder block normalizations and decoder batch normalizations.
+**QUTCC** embeds the scalar quantile `q` and applies FiLM after encoder block normalizations and decoder batch normalizations.
 
-**Deep ensemble:** Each of the ten members learns an RGB mean and variance using Gaussian NLL. Members train with separately shuffled batch orders. The parallel training entry point seeds each rank with 777 + its member index.
+**Deep ensemble** members see batches in independent orders. Use `ensemble_mse` for the backbone comparison. The Gaussian negative log-likelihood variant remains available as `ensemble_nll` or its original identifier `ensemble`.
 
-**MC dropout:** Training uses one stochastic pass per batch with dropout probability 0.1. For the reported calibrated intervals, the model draws 50 predictions with dropout active and BatchNorm frozen. The grid calibrator uses their mean and population variance. The standalone `model.bounds()` also adds an observation-noise term to the variance.
+**MC dropout** uses one stochastic training pass per batch with dropout probability 0.1. At inference, 50 passes with dropout active and BatchNorm frozen give the mean and population variance. Standalone `bounds()` now uses the same variance as grid calibration. The previous standalone implementation added an observation-noise term.
 
 **DPS-LM** is a standalone reconstruction sampler. Run one posterior draw using a measurement, the measured PSF, and the unconditional 256×256 ImageNet ADM checkpoint:
 
@@ -33,9 +39,32 @@ Uncertainty quantification for lensless imaging reconstruction. Four methods bui
 python models/dps_lm.py --model 256x256_diffusion_uncond.pt --measurement capture.tiff --psf psf.tiff --output recon.png
 ```
 
-For repeated draws, import `load_prior`, `prepare`, and `draw` from `models.dps_lm` to reuse the prior and optical operator. Train the MSE ensemble with `python train.py --model ensemble_mse --manifest <manifest.json> --output <run-directory>`. Each member minimizes RGB reconstruction MSE. The NLL ensemble accepts `--model ensemble_nll` and the original `ensemble` identifier.
+For repeated draws, import `load_prior`, `prepare`, and `draw` from `models.dps_lm` to reuse the prior and optical operator.
 
-**Training (ConvNeXt models):** 50 epochs, AdamW, physical batch size 10, 9-epoch linear warmup 1e-5 → 1e-4, cosine decay to 1e-9. Weight decay cosine-annealed 1e-4 → 0. Checkpoint selection: cumulative best validation SSIM, saved every 5 epochs.
+## Training and checkpoint selection
+
+Use Python 3.11 and install the dependencies with `pip install -r requirements.txt`. Use the same split manifest for both sizes and separate output folders for each run.
+
+```sh
+python train.py --model qutcc --model-size tiny --manifest mirflickr_split.json --output runs/tiny/qutcc
+python train.py --model qutcc --model-size small --manifest mirflickr_split.json --output runs/small/qutcc
+```
+
+Replace `qutcc` in the model name and output path with `im2im`, `mcdropout` or `ensemble_mse` to train another method. The standard run uses 50 epochs, seed 777, batches of 10 and AdamW. The learning rate rises from 1e-5 to 1e-4 over nine epochs, then follows a cosine decay to 1e-9. Weight decay decreases from 1e-4 to zero.
+
+Every five epochs, training saves the checkpoint with the highest validation SSIM so far. Use `--resume <run>/latest.pt` to continue. Training reads the encoder size from the checkpoint and rejects a conflicting option. Checkpoints without `model_size` use Tiny.
+
+### Parallel MSE ensemble
+
+For the Small comparison, run the first command once per member in a SLURM array with indices 0–9. Run the second command once after all ten members finish. Each worker saves a snapshot every epoch. Allow about 115 GB for the 500 Small snapshots alone.
+
+```sh
+python train.py --model ensemble_mse --model-size small --ensemble-member "$SLURM_ARRAY_TASK_ID" \
+  --manifest mirflickr_split.json --output runs/small/ensemble_mse
+python select_ensemble.py --manifest mirflickr_split.json --output runs/small/ensemble_mse
+```
+
+The selector compares the ten-member mean at every epoch by validation SSIM. All ten members in `best_through_epoch_050.pt` come from the same winning epoch.
 
 ## Calibration
 
@@ -50,10 +79,19 @@ All methods target 90% coverage (α=0.1). Calibration and test splits are indepe
 
 QUTCC fits each endpoint on the held-out calibration split using 12 bisection steps. With `n` calibration images, each tail targets a miss fraction at most `(0.1 − 0.9/n)/2` across RGB pixel values. It then measures joint coverage using the fitted pair.
 
-Im2im K-RCPS settings: 2 groups, 10 optimization images, 500 sampled spatial coordinates, initial expansion 0.5, step 0.002, 30-value gamma sweep [0.25, 0.75], 40 HB iterations.
+Default Im2im K-RCPS settings include 2 groups, 10 optimization images, 500 sampled spatial coordinates, initial expansion 0.5, step 0.002, 30-value gamma sweep [0.25, 0.75], 40 HB iterations.
+
+Calibrate each selected checkpoint separately. The runner reads the encoder size automatically and writes `parameters.pt` and `summary.json`.
+
+```sh
+python -m calibration.calibration_run --manifest mirflickr_split.json \
+  --checkpoint runs/small/qutcc/best_through_epoch_050.pt --output runs/small/qutcc/calibration
+```
+
+For the **MIRFLICKR Im2im Tiny versus Small comparison**, add `--mirflickr-k5` for both sizes. Keep the original calibration image order. The fit reuses only the indices from the released Im2im split. Ten images determine five spatial groups and relative interval scales. The remaining 2,990 images set a common multiplier targeting 90% empirical coverage. This comparison has no Hoeffding–Bentkus guarantee. The table below uses the original two-group Im2im calibration.
 
 <!-- calibration-results-20261118:start -->
-### Results (MIRFLICKR, 3,000 calibration / 2,000 test images)
+### ConvNeXt-Tiny results (MIRFLICKR, 3,000 calibration / 2,000 test images)
 
 | Model | Selected epoch | Test SSIM | Calibration coverage | Test coverage | Mean width in [0,1] |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -67,7 +105,7 @@ Im2im K-RCPS settings: 2 groups, 10 optimization images, 500 sampled spatial coo
 
 ## Weights
 
-Checkpoints are hosted in GitHub Releases; each model folder in [`weights/`](weights/) contains the download link, fitted calibration parameters, and results for that checkpoint.
+The published checkpoints use ConvNeXt-Tiny. Each model folder in [`weights/`](weights/) contains the download link, fitted calibration parameters, and results for that checkpoint.
 
 | File | Contents |
 | --- | --- |

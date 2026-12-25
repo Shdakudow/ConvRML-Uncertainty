@@ -1,4 +1,4 @@
-# MIRFLICKR MSE ensemble
+# MIRFLICKR MSE ensemble · ConvNeXt-Tiny
 
 [Download the ten-member checkpoint (.pt, 1.44 GB)](https://github.com/Shdakudow/ConvRML-Uncertainty/releases/download/mirflickr-mse-ensemble-20261209/mirflickr-ensemble-mse-10members-epoch-047.pt) · [Calibration parameters](calibration.pt) · [Full results](results.json) · [Live demo](https://shdakudow.github.io/ConvNeXt-Diffusercam-UQ-Demo/)
 
@@ -25,23 +25,18 @@ Run from the repository root with the downloaded checkpoint in the current direc
 ```python
 import torch
 from calibration.global_grid import scaled_bounds
-from models import make_model
-from models.common import gaussian_interval_from_mean_variance
+from models import model_from_checkpoint
 
 ck = torch.load("mirflickr-ensemble-mse-10members-epoch-047.pt", map_location="cpu", mmap=True, weights_only=True)
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-model = make_model("ensemble", ck["height"], ck["width"], ck["dataset_size"])
-model.load_state_dict(ck["model"])
+model = model_from_checkpoint(ck)
 model.to(device).eval()
 fit = torch.load("weights/mirflickr/ensemble_mse/calibration.pt", weights_only=True)
 
 @torch.inference_mode()
 def predict(measurement):
     image = measurement.to(device)
-    predictions = torch.stack([member(image)[0] for member in model.members])
-    center = predictions.mean(dim=0)
-    variance = predictions.var(dim=0, unbiased=False)
-    lower, upper = gaussian_interval_from_mean_variance(center, variance)
+    center, lower, upper = model.bounds(image)
     lower, upper = scaled_bounds(center, lower, upper, fit["parameters"]["scale"])
     return center, lower, upper
 ```

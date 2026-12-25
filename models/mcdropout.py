@@ -4,7 +4,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .common import INITIAL_WEIGHT_DECAY, gaussian_interval_from_mean_variance, load_legacy_backbone_keys
+from .common import gaussian_interval_from_mean_variance, load_legacy_backbone_keys
 
 DROPOUT_RATE = 0.1
 MC_PASSES = 50
@@ -44,11 +44,8 @@ class MCDropout(nn.Module):
 
     def bounds(self, image):
         samples = self.predict_samples(image)
-        mean = samples.mean(dim=0)
-        # GP variance approximation (Gal & Ghahramani, 2016):
-        # τ⁻¹ = 2N·λ/(1−p), where N = dataset size, λ = weight decay, p = dropout rate.
-        inverse_precision = 2 * self.dataset_size * INITIAL_WEIGHT_DECAY / (1 - DROPOUT_RATE)
-        variance = samples.var(dim=0, unbiased=False) + inverse_precision
+        # The MIRFLICKR comparison uses only the variation across dropout masks.
+        variance, mean = torch.var_mean(samples, dim=0, unbiased=False)
         lower, upper = gaussian_interval_from_mean_variance(mean, variance)
         return mean, lower, upper
 

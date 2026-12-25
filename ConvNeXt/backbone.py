@@ -186,7 +186,7 @@ class LayerNorm(nn.Module):
 class FNN(nn.Module):
     def __init__(
         self, sum_encoder_embed_dims=1440, rec_channels=3
-    ):  # ConvNeXt-Tiny encoder stage dimensions sum: 96 + 192 + 384 + 768 = 1440.
+    ):  # Tiny and Small share the same stage widths. 96 + 192 + 384 + 768 = 1440.
         super(FNN, self).__init__()
         self.rec_channels = rec_channels
 
@@ -224,7 +224,7 @@ class Decoder(nn.Module):
         rec_channels=3,
         original_height=300,
         original_width=480,
-    ):  # ConvNeXt-Tiny encoder stage dimensions sum: 96 + 192 + 384 + 768 = 1440.
+    ):  # Tiny and Small share the same stage widths. 96 + 192 + 384 + 768 = 1440.
         super(Decoder, self).__init__()
 
         self.original_height = original_height
@@ -295,6 +295,9 @@ class ConvRecon(nn.Module):
                 layer_scale_init_value=layer_scale_init_value,
                 in_chans=n_channels,
             )
+        else:
+            raise ValueError(f"Unknown ConvNeXt size {model_size!r}. Choose 'tiny' or 'small'.")
+        self.model_size = model_size
         # Im2im requests nine channels for its lower, center, and upper RGB images.
         self.decoder = Decoder(
             rec_channels=out_channels or n_channels,
