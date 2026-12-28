@@ -1,6 +1,6 @@
 # ConvNeXt-Tiny weights
 
-All downloads below use ConvNeXt-Tiny. [Training instructions](../README.md#training-and-checkpoint-selection) cover both Tiny and Small. Each new Small checkpoint needs its own fitted calibration parameters.
+All downloads below use ConvNeXt-Tiny. [Training instructions](../README.md#training-and-checkpoint-selection) cover Tiny, Small and Base. Each new checkpoint needs its own fitted calibration parameters.
 
 Choose a model to download its selected checkpoint as a PyTorch file. Each model folder includes its calibration parameters and test results. Coverage counts RGB pixel-channel values.
 

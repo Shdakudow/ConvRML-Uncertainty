@@ -83,6 +83,7 @@ class ConvNeXt(nn.Module):
     ):
         super().__init__()
 
+        self.dims = tuple(dims)
         self.downsample_layers = (
             nn.ModuleList()
         )  # Patchify stem followed by three intermediate downsampling convolution layers.
@@ -186,7 +187,7 @@ class LayerNorm(nn.Module):
 class FNN(nn.Module):
     def __init__(
         self, sum_encoder_embed_dims=1440, rec_channels=3
-    ):  # Tiny and Small share the same stage widths. 96 + 192 + 384 + 768 = 1440.
+    ):
         super(FNN, self).__init__()
         self.rec_channels = rec_channels
 
@@ -224,7 +225,7 @@ class Decoder(nn.Module):
         rec_channels=3,
         original_height=300,
         original_width=480,
-    ):  # Tiny and Small share the same stage widths. 96 + 192 + 384 + 768 = 1440.
+    ):
         super(Decoder, self).__init__()
 
         self.original_height = original_height
@@ -265,6 +266,14 @@ class Decoder(nn.Module):
         return s
 
 
+# Stage depths and feature widths from the original ConvNeXt family.
+ENCODER_SPECS = {
+    "tiny":  ((3, 3, 9, 3), (96, 192, 384, 768)),
+    "small": ((3, 3, 27, 3), (96, 192, 384, 768)),
+    "base":  ((3, 3, 27, 3), (128, 256, 512, 1024)),
+}
+
+
 class ConvRecon(nn.Module):
     def __init__(
         self,
@@ -279,27 +288,15 @@ class ConvRecon(nn.Module):
         out_channels=None,
     ):
         super().__init__()
-        if model_size == "tiny":
-            self.encoder = convnext_tiny(
-                pretrained,
-                in_22k,
-                drop_path_rate=drop_path_rate,
-                layer_scale_init_value=layer_scale_init_value,
-                in_chans=n_channels,
-            )  # in_22k selects ImageNet-22K weights when pretrained=True; otherwise ImageNet-1K weights are used.
-        elif model_size == "small":
-            self.encoder = convnext_small(
-                pretrained,
-                in_22k,
-                drop_path_rate=drop_path_rate,
-                layer_scale_init_value=layer_scale_init_value,
-                in_chans=n_channels,
-            )
-        else:
-            raise ValueError(f"Unknown ConvNeXt size {model_size!r}. Choose 'tiny' or 'small'.")
+        self.encoder = _build_encoder(
+            model_size, pretrained, in_22k, in_chans=n_channels,
+            drop_path_rate=drop_path_rate, layer_scale_init_value=layer_scale_init_value,
+        )
         self.model_size = model_size
         # Im2im requests nine channels for its lower, center, and upper RGB images.
         self.decoder = Decoder(
+            # Concatenate all four feature maps at the original image resolution.
+            sum_encoder_embed_dims=sum(self.encoder.dims),
             rec_channels=out_channels or n_channels,
             original_height=height,
             original_width=width,
@@ -314,39 +311,27 @@ class ConvRecon(nn.Module):
         return x
 
 
-model_urls = {
-    "convnext_tiny_1k": "https://dl.fbaipublicfiles.com/convnext/convnext_tiny_1k_224_ema.pth",
-    "convnext_small_1k": "https://dl.fbaipublicfiles.com/convnext/convnext_small_1k_224_ema.pth",
-    "convnext_tiny_22k": "https://dl.fbaipublicfiles.com/convnext/convnext_tiny_22k_224.pth",
-    "convnext_small_22k": "https://dl.fbaipublicfiles.com/convnext/convnext_small_22k_224.pth",
-}
-
-
-def convnext_tiny(pretrained=False, in_22k=False, **kwargs):
-    model = ConvNeXt(depths=[3, 3, 9, 3], dims=[96, 192, 384, 768], **kwargs)
+def _build_encoder(size, pretrained=False, in_22k=False, **kwargs):
+    if size not in ENCODER_SPECS:
+        raise ValueError(f"Unknown ConvNeXt size {size!r}. Choose from {tuple(ENCODER_SPECS)}.")
+    depths, dims = ENCODER_SPECS[size]
+    model = ConvNeXt(depths=depths, dims=dims, **kwargs)
     if pretrained:
-        url = (
-            model_urls["convnext_tiny_22k"]
-            if in_22k
-            else model_urls["convnext_tiny_1k"]
-        )
-        checkpoint = torch.hub.load_state_dict_from_url(
-            url=url, map_location="cpu", check_hash=True
-        )
-        model.load_state_dict(checkpoint["model"])
+        suffix = "22k_224" if in_22k else "1k_224_ema"
+        url = f"https://dl.fbaipublicfiles.com/convnext/convnext_{size}_{suffix}.pth"
+        checkpoint = torch.hub.load_state_dict_from_url(url, map_location="cpu", weights_only=True)
+        # ImageNet checkpoints have a classifier and a single final normalization.
+        # Reconstruction uses one output normalization per stage instead.
+        weights = checkpoint["model"]
+        if "head.weight" in weights:
+            weights = {k: v for k, v in weights.items() if not k.startswith(("head.", "norm."))}
+            for index in model.out_indices:
+                for key, value in getattr(model, f"norm{index}").state_dict().items():
+                    weights[f"norm{index}.{key}"] = value
+        model.load_state_dict(weights)
     return model
 
 
-def convnext_small(pretrained=False, in_22k=False, **kwargs):
-    model = ConvNeXt(depths=[3, 3, 27, 3], dims=[96, 192, 384, 768], **kwargs)
-    if pretrained:
-        url = (
-            model_urls["convnext_small_22k"]
-            if in_22k
-            else model_urls["convnext_small_1k"]
-        )
-        checkpoint = torch.hub.load_state_dict_from_url(url=url, map_location="cpu")
-        model.load_state_dict(checkpoint["model"])
-    return model
-
-
+convnext_tiny = partial(_build_encoder, "tiny")
+convnext_small = partial(_build_encoder, "small")
+convnext_base = partial(_build_encoder, "base")

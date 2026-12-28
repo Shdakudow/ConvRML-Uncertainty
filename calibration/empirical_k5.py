@@ -1,4 +1,4 @@
-"""Empirical five-group Im2im fit for the MIRFLICKR Tiny/Small comparison.
+"""Empirical five-group Im2im fit for the MIRFLICKR backbone comparison.
 
 This estimates coverage on held-out images. It does not apply an HB certificate.
 """

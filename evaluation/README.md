@@ -41,7 +41,7 @@ The same command accepts `qutcc`, `im2im`, and `mcdropout`. It uses the publishe
 calibration parameters, 50 dropout passes, or the population variance of the ten MSE
 ensemble member predictions, as appropriate. Quartile metrics use raw intervals. For patch correlations both complete maps are Gaussian-blurred at σ = 2 pixels as specified in the MRI paper.
 
-For a newly trained Tiny or Small checkpoint, supply its own fitted parameters. The runner reads the backbone size from the checkpoint and verifies that the parameters match both the checkpoint and the manifest.
+For a newly trained Tiny, Small or Base checkpoint, supply its own fitted parameters. The runner reads the backbone size from the checkpoint and verifies that the parameters match both the checkpoint and the manifest.
 
 ```sh
 python -m evaluation.mirflickr_diagnostics qutcc runs/small/qutcc/best_through_epoch_050.pt \

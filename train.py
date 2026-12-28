@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
 from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 
+from ConvNeXt.backbone import ENCODER_SPECS
 from dataloader import get_loaders
 from models import make_model
 from models.common import INITIAL_WEIGHT_DECAY
@@ -193,7 +194,7 @@ def main():
     parser.add_argument(
         "--model", choices=["qutcc", "im2im", "ensemble_nll", "ensemble", "ensemble_mse", "mcdropout"], required=True
     )
-    parser.add_argument("--model-size", choices=("tiny", "small"),
+    parser.add_argument("--model-size", choices=tuple(ENCODER_SPECS),
                         help="ConvNeXt encoder size. Defaults to Tiny or the resumed checkpoint size.")
     parser.add_argument("--ensemble-member", type=int, choices=range(10),
                         help="Train one MSE member (0–9) for joint epoch selection.")

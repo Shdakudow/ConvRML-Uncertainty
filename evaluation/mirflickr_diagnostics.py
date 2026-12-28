@@ -26,7 +26,7 @@ def main():
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--parameters", type=Path, help="Fitted parameters.pt for a local Tiny or Small model")
+    parser.add_argument("--parameters", type=Path, help="Fitted parameters.pt for a locally trained model")
     args = parser.parse_args()
     folder = Path(__file__).resolve().parents[1] / "weights/mirflickr" / args.method
     fit = torch.load(args.parameters or folder / "calibration.pt", map_location="cpu", weights_only=True)

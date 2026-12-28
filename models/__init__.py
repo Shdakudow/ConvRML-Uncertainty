@@ -9,7 +9,7 @@ from .qutcc import QUTCC
 
 
 def make_model(name, height, width, dataset_size, *, model_size="tiny", ensemble_members=10):
-    """Build a Tiny or Small model. Both encoders share the same decoder widths."""
+    """Build a reconstruction model with the requested ConvNeXt encoder."""
     def backbone(channels=3):
         return ConvRecon(3, height, width, model_size=model_size, out_channels=channels)
 
