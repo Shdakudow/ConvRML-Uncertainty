@@ -1,0 +1,1 @@
+../../../models/GUIDED_DIFFUSION_LICENSE.txt

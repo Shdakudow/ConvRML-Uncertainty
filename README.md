@@ -58,6 +58,10 @@ Replace `qutcc` in the model name and output path with `im2im`, `mcdropout` or `
 
 Every five epochs, training saves the checkpoint with the highest validation SSIM so far. Use `--resume <run>/latest.pt` to continue. Training reads the encoder size from the checkpoint and rejects a conflicting option. Checkpoints without `model_size` use Tiny.
 
+### Five-stage MIRFLICKR experiment
+
+See the [five-stage Im2im and QUTCC scripts](experiments/mirflickr_five_stage/) for the custom encoder and wider decoder that superseded the XLarge training jobs.
+
 ### MIRFLICKR XLarge comparison
 
 Train Im2im (367,401,664 parameters) or QUTCC (405,746,368 parameters) from scratch with the original MIRFLICKR split. Both use 50 epochs, batch size 10 and validation SSIM for checkpoint selection.
