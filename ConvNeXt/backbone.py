@@ -218,6 +218,18 @@ class FNN(nn.Module):
         return x
 
 
+def upsample_feature(feature, size):
+    """Upsample independently per image, keeping each CUDA kernel below 2^31 elements."""
+    elements_per_image = feature.shape[1] * size[0] * size[1]
+    max_batch = max(1, (2**31 - 1) // elements_per_image)
+    if feature.shape[0] <= max_batch:
+        return F.interpolate(feature, size=size, mode="bilinear", align_corners=False)
+    return torch.cat([
+        F.interpolate(part, size=size, mode="bilinear", align_corners=False)
+        for part in feature.split(max_batch, dim=0)
+    ], dim=0)
+
+
 class Decoder(nn.Module):
     def __init__(
         self,
@@ -237,31 +249,8 @@ class Decoder(nn.Module):
     def forward(self, x):
         s1, s2, s3, s4 = x
 
-        s1 = F.interpolate(
-            s1,
-            size=(self.original_height, self.original_width),
-            mode="bilinear",
-            align_corners=False,
-        )  # Multi-scale feature fusion: all four encoder stages are upsampled to the target resolution and concatenated, following the U-Net principle of combining features from multiple scales.
-        s2 = F.interpolate(
-            s2,
-            size=(self.original_height, self.original_width),
-            mode="bilinear",
-            align_corners=False,
-        )
-        s3 = F.interpolate(
-            s3,
-            size=(self.original_height, self.original_width),
-            mode="bilinear",
-            align_corners=False,
-        )
-        s4 = F.interpolate(
-            s4,
-            size=(self.original_height, self.original_width),
-            mode="bilinear",
-            align_corners=False,
-        )
-        s = torch.cat((s1, s2, s3, s4), 1).type(s1.dtype)
+        size = (self.original_height, self.original_width)
+        s = torch.cat([upsample_feature(f, size) for f in (s1, s2, s3, s4)], dim=1)
         s = self.FNN1007(s)
         return s
 
@@ -271,6 +260,7 @@ ENCODER_SPECS = {
     "tiny":  ((3, 3, 9, 3), (96, 192, 384, 768)),
     "small": ((3, 3, 27, 3), (96, 192, 384, 768)),
     "base":  ((3, 3, 27, 3), (128, 256, 512, 1024)),
+    "xlarge": ((3, 3, 27, 3), (256, 512, 1024, 2048)),
 }
 
 

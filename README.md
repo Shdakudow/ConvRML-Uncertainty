@@ -2,17 +2,18 @@
 
 Four methods for uncertainty quantification in lensless image reconstruction. Choose the ConvNeXt encoder with `--model-size`.
 
-| Encoder | Blocks per stage | Channels per stage | Training option | Git tag |
+| Encoder | Blocks per stage | Channels per stage | Training option | Source |
 | --- | --- | --- | --- | --- |
 | ConvNeXt-Tiny | 3, 3, 9, 3 | 96, 192, 384, 768 | `--model-size tiny` (default) | [convnext-tiny](https://github.com/Shdakudow/ConvRML-Uncertainty/tree/convnext-tiny) |
-| ConvNeXt-Small | 3, 3, 27, 3 | 96, 192, 384, 768 | `--model-size small` | [convnext-small](https://github.com/Shdakudow/ConvRML-Uncertainty/tree/convnext-small) |
-| ConvNeXt-Base | 3, 3, 27, 3 | 128, 256, 512, 1024 | `--model-size base` | [convnext-base](https://github.com/Shdakudow/ConvRML-Uncertainty/tree/convnext-base) |
+| ConvNeXt-Small | 3, 3, 27, 3 | 96, 192, 384, 768 | `--model-size small` | [Small run](experiments/mirflickr_small/) |
+| ConvNeXt-Base | 3, 3, 27, 3 | 128, 256, 512, 1024 | `--model-size base` | [Base run](experiments/mirflickr_base/) |
+| ConvNeXt-XLarge | 3, 3, 27, 3 | 256, 512, 1024, 2048 | `--model-size xlarge` | [XLarge run](experiments/mirflickr_xlarge/) |
 
-Small adds 18 blocks to Tiny’s third stage. Base keeps Small’s depth and widens all four stages. The decoder concatenates the stage outputs, so its first convolution receives 1,440 channels for Tiny and Small and 1,920 for Base. QUTCC sizes each FiLM projection to the corresponding block.
+Small adds 18 blocks to Tiny’s third stage. Base keeps Small’s depth and widens all four stages. The decoder concatenates the stage outputs, so its first convolution receives 1,440 channels for Tiny and Small, 1,920 for Base and 3,840 for XLarge. QUTCC sizes each FiLM projection to the corresponding block.
 
 | Path | What it does |
 | --- | --- |
-| `ConvNeXt/backbone.py` | Tiny, Small and Base encoders with a shared decoder design |
+| `ConvNeXt/backbone.py` | Tiny, Small, Base and XLarge encoders with a shared decoder design |
 | `models/` | Model definitions, training losses and checkpoint loading |
 | `dataloader.py` | Manifest-driven dataset loader; supports PNG/TIFF/JPEG and MIRFLICKR `.npy` |
 | `train.py` | Training entry point for all four models |
@@ -46,7 +47,7 @@ For repeated draws, import `load_prior`, `prepare`, and `draw` from `models.dps_
 
 ## Training and checkpoint selection
 
-Use Python 3.11 and install the dependencies with `pip install -r requirements.txt`. Use the same split manifest for all three sizes and separate output folders for each run.
+Use Python 3.11 and install the dependencies with `pip install -r requirements.txt`. Use the same split manifest for all four supported sizes and separate output folders for each run.
 
 ```sh
 python train.py --model qutcc --model-size tiny --manifest mirflickr_split.json --output runs/tiny/qutcc
@@ -57,7 +58,20 @@ Replace `qutcc` in the model name and output path with `im2im`, `mcdropout` or `
 
 Every five epochs, training saves the checkpoint with the highest validation SSIM so far. Use `--resume <run>/latest.pt` to continue. Training reads the encoder size from the checkpoint and rejects a conflicting option. Checkpoints without `model_size` use Tiny.
 
+### MIRFLICKR XLarge comparison
+
+Train Im2im (367,401,664 parameters) or QUTCC (405,746,368 parameters) from scratch with the original MIRFLICKR split. Both use 50 epochs, batch size 10 and validation SSIM for checkpoint selection.
+
+```sh
+python train.py --model im2im --model-size xlarge --manifest mirflickr_split.json --output runs/xlarge/im2im
+python train.py --model qutcc --model-size xlarge --manifest mirflickr_split.json --output runs/xlarge/qutcc
+```
+
+The [Unicorn run files](experiments/mirflickr_xlarge/) reproduce the submitted training loop, five-minute recovery checkpoints and calibration. The evaluator compares each method with its Tiny, Small and Base results on the same 2,000 test images.
+
 ### MIRFLICKR Base comparison
+
+See the [submitted Base scripts](experiments/mirflickr_base/) for checkpoint recovery, calibration and per-image evaluation.
 
 Train QUTCC (117,798,464 parameters) and Im2im (97,971,008 parameters) from scratch on the same 17,999 training pairs as Tiny and Small. Use 2,000 images for checkpoint selection, 3,000 for calibration and 2,000 for held-out testing. Keep the original 270 × 480 resolution and the training schedule above.
 
@@ -111,7 +125,7 @@ python -m calibration.calibration_run --manifest mirflickr_split.json \
   --checkpoint runs/small/qutcc/best_through_epoch_050.pt --output runs/small/qutcc/calibration
 ```
 
-For the **MIRFLICKR Im2im backbone comparison**, add `--mirflickr-k5` for all three sizes. Keep the original calibration image order. The fit reuses only the indices from the released Im2im split. Ten images determine five spatial groups and relative interval scales. The remaining 2,990 images set a common multiplier targeting 90% empirical coverage. This comparison has no Hoeffding–Bentkus guarantee. The table below uses the original two-group Im2im calibration.
+For the **MIRFLICKR Im2im backbone comparison**, add `--mirflickr-k5` for all four supported sizes. Keep the original calibration image order. The fit reuses only the indices from the released Im2im split. Ten images determine five spatial groups and relative interval scales. The remaining 2,990 images set a common multiplier targeting 90% empirical coverage. This comparison has no Hoeffding–Bentkus guarantee. The table below uses the original two-group Im2im calibration.
 
 <!-- calibration-results-20261118:start -->
 ### ConvNeXt-Tiny results (MIRFLICKR, 3,000 calibration / 2,000 test images)

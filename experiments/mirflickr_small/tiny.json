@@ -1,0 +1,42 @@
+{
+  "qutcc": {
+    "selected_epoch": 49,
+    "checkpoint_sha256": "cd0a33b0f28cc6439be52d392b4082b4e6d0d40b7a966c007db9f9a4527e9ef7",
+    "manifest_sha256": "92b12e510b1e81f78ad7103b28d8f7899763549224b88ce25454df398f5d2a9c",
+    "diagnostic_coverage": 0.8997301633230452,
+    "metrics": {
+      "ssim": 0.8211246728897095,
+      "psnr": 25.88077735900879,
+      "lpips": 0.25522108751535416,
+      "coverage": 0.899728515946502,
+      "mean_interval_width": 0.13018288475758744,
+      "crossing": 0.0032029102366255145,
+      "patch_pearson": 0.6173601427836439,
+      "patch_spearman": 0.5926558779922713,
+      "q1_miss": 0.0820116798122914,
+      "q2_miss": 0.13681390301534943,
+      "q3_miss": 0.10277226943323994,
+      "q4_miss": 0.079481505328457
+    }
+  },
+  "im2im": {
+    "selected_epoch": 50,
+    "checkpoint_sha256": "fe2dde92411788efe48a41f6ef2be8ffe9a4126547df40937fed78b4c231ae6a",
+    "manifest_sha256": "92b12e510b1e81f78ad7103b28d8f7899763549224b88ce25454df398f5d2a9c",
+    "diagnostic_coverage": 0.8999175424382716,
+    "metrics": {
+      "ssim": 0.8214802742004395,
+      "psnr": 26.219430923461914,
+      "lpips": 0.2456264036297798,
+      "coverage": 0.8999175424382716,
+      "mean_interval_width": 0.11607537986493775,
+      "crossing": 0.0,
+      "patch_pearson": 0.5911637539761904,
+      "patch_spearman": 0.5473308681105004,
+      "q1_miss": 0.09316442613690043,
+      "q2_miss": 0.13056620861867455,
+      "q3_miss": 0.09433197026249292,
+      "q4_miss": 0.08226722160160883
+    }
+  }
+}
