@@ -6,6 +6,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from ConvNeXt.backbone import upsample_feature
 from .common import pinball_loss
 
 
@@ -74,7 +75,7 @@ class QUTCC(nn.Module):
         )
         x = torch.cat(
             [
-                F.interpolate(feature, size=size, mode="bilinear", align_corners=False)
+                upsample_feature(feature, size)
                 for feature in features
             ],
             dim=1,
